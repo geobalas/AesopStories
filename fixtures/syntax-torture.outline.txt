@@ -1,0 +1,91 @@
+Document
+  Include @1: other_file.ink
+  Trivia @2: comment "// Parser torture fixture. NOT guarante…"
+  Trivia @3: blockComment
+  Trivia @4: blockComment
+  Trivia @5: blockComment
+  ConstDecl @6: MAX_TRIES = 3
+  VarDecl @7: spaced_var = "value with spaces"
+  VarDecl @8: count = 0
+  Raw @9: list "LIST moods = calm, (nervous), panicked"
+  Raw @10: external "EXTERNAL vibrate(ms)"
+  Trivia @11: blank
+  ContentLine @12: "Content before any knot." #from:anna
+  DivertLine @13: -> knot_one
+  Trivia @14: blank
+  Trivia @15: todo "TODO: rewrite this scene later"
+  Trivia @16: blank
+  Knot @17-55: knot_one
+    ContentLine @18: "Tab-indented line." #from:anna
+    ContentLine @19: "A line with an escaped \\# hash and \\{br…" #from:anna
+    ContentLine @20: "A line with glue " <> #from:anna
+    ContentLine @21: <> " and the continuation." #from:anna
+    ContentLine @22: "Hello " {spaced_var} ", nice to " {~"see"|"meet"} " you." #from:anna
+    ContentLine @23: {count > 0: "You came back."|"First time?"} #from:anna //…
+    ContentLine @24: {&"One"|"Two"|{count: "nested"}|"Four"} #from:anna #delay:5s
+    ContentLine @25: "Weird spacing" #from:anna #delay:1m #typing:3s
+    ContentLine @26: "A tag with colons in the label." #from:anna #checkpoint:cp1:Label: with: colons
+    Choice @27: * (opt_a) {count == 0} {not knot_two} ["Labelled conditional choice"] -> knot_two
+    Choice @28-33: * mixed ["Mixed"] "choice with trailing text"
+      ContentLine @29: "Body line." #from:anna
+      Choice @30-31: ** ["Nested choice one"]
+        ContentLine @31: "Deep." #from:anna
+      Choice @32: ** ["Nested choice two"] -> DONE
+      Gather @33: -- (inner_gather) "Inner gather with content." #from:anna
+    Choice @34: + plain "Choice text without brackets" -> knot_two
+    Gather @35: - (outer) "Gathered." #from:anna
+    DivertLine @36: -> knot_one.stitch_a
+    Trivia @37: blank
+    Stitch @38-55: stitch_a
+      ContentLine @39: "Inside a stitch." #from:anna
+      LogicLine @40: set count ++
+      LogicLine @41: set count += 2
+      LogicLine @42: code temp local = count * 2
+      LogicLine @43: code vibrate(200)
+      CondBlock @44-53: {multi}
+        CondBranch @45-46: - count > 10
+          ContentLine @46: "Big." #from:anna
+        CondBranch @47-51: - count > 5
+          CondBlock @48-50: {spaced_var == "x":}
+            CondBranch @49: implicit spaced_var == "x"
+              ContentLine @49: "Nested block." #from:anna
+          Choice @51: * ["Choice inside a branch"] -> knot_two
+        CondBranch @52: else
+      DivertLine @54: -> outer
+      Trivia @55: blank
+  Knot @56-63: knot_two
+    Raw @57: thread "<- thread_knot"
+    Raw @58: tunnel "-> tunnel_knot ->"
+    ContentLine @59: "Back from the tunnel." #from:anna
+    ContentLine @60: {knot_two > 1: -> knot_one}
+    TagLine @61: #ending:somewhere
+    DivertLine @62: -> END
+    Trivia @63: blank
+  Raw @64-66: function "=== function double(x) ==="
+  Knot @67-70: thread_knot
+    ContentLine @68: "Thread content." #from:anna
+    Raw @69: tunnel "->->"
+    Trivia @70: blank
+  Knot @71-74: tunnel_knot
+    ContentLine @72: "Tunnel." #from:anna
+    Raw @73: tunnel "->->"
+    Trivia @74: blank
+  Knot @75-78: knot_with_params (params)
+    ContentLine @76: "Params " {a} " and " {b} "." #from:anna
+    DivertLine @77: -> DONE
+    Trivia @78: blank
+  Knot @79-86: broken_knot
+    Raw @80: unclosedBlock "{ unclosed brace starts here # from:anna"
+    Choice @81-83: * ["Choice after a broken line"] -> knot_one
+      Raw @82: unbalancedBraces "}}} stray closers"
+      ContentLine @83: "Emoji 🧟 and accents àéî and RTL שלום." #from:anna
+    Trivia @84: blank
+    Trivia @85: comment "// A trailing comment that is NOT the l…"
+    Trivia @86: blank
+  LayoutBlock @87-92: 6 lines
+    LayoutEntry @87: header
+    LayoutEntry @88: @layout v1
+    LayoutEntry @89: @root anna knot_one
+    LayoutEntry @90: @pos knot_one 0 0
+    LayoutEntry @91: @pos missing_knot 100 100
+    LayoutEntry @92: @future-feature something=1

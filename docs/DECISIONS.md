@@ -12,3 +12,23 @@ One line of reasoning per decision. Newest at the bottom of each section.
 - **`.gitattributes` marks `fixtures/**` as `-text`** so git never normalises their line endings, BOMs or tabs (golden rule 1 tests depend on exact bytes).
 - **Typecheck is `tsc -b`** over two projects: `tsconfig.app.json` (`src/`, DOM + WebWorker libs) and `tsconfig.node.json` (configs, `scripts/`, `tests/`, `e2e/`). Both have `strict` and `noUncheckedIndexedAccess`.
 - **CI also runs `npm run compile-fixtures`** so a fixture that stops compiling with inkjs fails the build.
+
+## Stage 1 — Lossless parser
+
+- **BOM** becomes its own pseudo-line and a `Trivia` node of kind `bom` at offset 0, so every other node's offsets stay plain and the first line classifies normally.
+- **Line terminators** are `\n` and `\r\n`. A lone `\r` stays inside the line text (rare; still round-trips).
+- **Layout block start:** the block starts at the *last* exact header line of the trailing `//` run, even if other comment lines sit directly above it. Spec says the run must start with the header; this is stricter-safe because a stray comment above the header would otherwise make the editor append a second block later.
+- **Trailing trivia is hoisted out of open choices.** Blank/comment lines after the last item of a scene, section or branch sit at that container's level, not inside the last reply's body. Otherwise deleting the last reply would also delete the next scene's banner comment. Trivia *between* items still belongs to the innermost open container, as the spec says.
+- **Unclosed `{` blocks:** the opener line becomes `Raw` (`unclosedBlock`, warning) and the file is re-lexed so the following lines keep their normal kinds. Knot, function and stitch headers close any open block (Ink doesn't allow blocks across them).
+- **Lines with unbalanced braces** (`}}} stray closers`, `* {x [a]`) become `Raw` with a warning instead of a half-parsed line.
+- **`-` lines inside a `{…}` block** are branch heads if they have a top-level `:`; otherwise `Raw` (`dashInBlock`). Ink treats every `-` line in a block as a branch, so they can't be gathers there.
+- **Branch heads, block openers and gathers may carry content on the same line** (`- x > 5: Big.`, `{x: Hello`). It's parsed with the same inline/tag/divert parser as content lines.
+- **Multi-line sequences** (`{stopping:` / `{cycle:` / `{shuffle:` / `{once:` / `{shuffle once:` …) become one `Raw` node (info).
+- **Comments follow Ink:** `//` starts a comment anywhere outside a string literal, including after tags and inside URLs. A `/* … */` that starts mid-line makes that line `Raw` (and, if unclosed, starts a block comment).
+- **`~ temp x = …`** is logic code, not an assignment (it declares a local, not a story variable).
+- **Leading `{…}` groups on a choice are always conditions**, as in Ink.
+- **Raw diagnostics:** every `Raw` node gets a `SYN001` diagnostic: `info` for valid Ink the editor doesn't model (LIST, EXTERNAL, functions, threads, tunnels, parameter diverts, multi-line sequences), `warning` for malformed lines. Unmodelled `{…}` inside a line becomes `InlineRaw` with an info diagnostic.
+- **CST leaves carry their text**, and the document doesn't store the source, so `print(cst)` genuinely rebuilds the file from leaves. A `gap` token role marks text in an unexpected position (tests assert there are none in the fixtures).
+- **Node ids** are sequential integers per parse. They're not stable across re-parses; later stages that need stable selection will key on spans/names.
+- **Golden outlines** live next to their fixture (`fixtures/anna/story.outline.txt`, `fixtures/syntax-torture.outline.txt`, …), as PLAN.md's checklist expects. They're new files, not edits to fixtures. Regenerate with `UPDATE_GOLDEN=1 npm run test` and review the diff.
+- **Benchmark budget** is enforced locally (50 ms) and relaxed on CI (250 ms) where runners are noisy; numbers are always printed.

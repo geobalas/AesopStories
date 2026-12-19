@@ -1,0 +1,366 @@
+Document
+  Trivia @1: comment "// Anna — supermarket chapter (demo sto…"
+  Trivia @2: comment "// Single character: anna. All waits us…"
+  Trivia @3: blank
+  VarDecl @4: has_keys = false
+  VarDecl @5: searched_body = false
+  VarDecl @6: body_location = "main"
+  VarDecl @7: weapon = "none"
+  VarDecl @8: has_backpack = false
+  VarDecl @9: scouted_roof = false
+  VarDecl @10: barricade_spot = "none"
+  VarDecl @11: post_barricade = false
+  Trivia @12: blank
+  DivertLine @13: -> start
+  Trivia @14: blank
+  Knot @15-61: start
+    ContentLine @16: "Hello?" #from:anna
+    ContentLine @17: "Is anyone there?" #from:anna
+    ContentLine @18: "Please. I've been messaging everyone in…" #from:anna
+    Choice @19-22: * ["I'm here. Are you okay?"]
+      ContentLine @20: "Oh thank god." #from:anna
+      ContentLine @21: "Sorry. I'm shaking. You're the first pe…" #from:anna
+      ContentLine @22: "I'm Anna." #from:anna
+    Choice @23-25: * ["Who is this?"]
+      ContentLine @24: "Sorry. Sorry, I'm shaking. You're the f…" #from:anna
+      ContentLine @25: "It's Anna. We must have swapped numbers…" #from:anna
+    Gather @26: -
+    ContentLine @27: "I'm stuck in the supermarket on Linden …" #from:anna
+    ContentLine @28: "I came in for bread this morning. Just …" #from:anna
+    ContentLine @29: "There were five of us in here. The othe…" #from:anna
+    ContentLine @30: "I don't know if that was smart or stupi…" #from:anna
+    Choice @31-32: * ["It was smart. You're alive."]
+      ContentLine @32: "Thank you. I needed someone to say that." #from:anna
+    Choice @33-34: * ["Why didn't you go with them?"]
+      ContentLine @34: "I froze. I just froze. And then they we…" #from:anna
+    Gather @35: -
+    ContentLine @36: "My brother Tomas is a nurse at the hosp…" #from:anna
+    ContentLine @37: "That's the last thing I've heard from h…" #from:anna
+    Choice @38-39: * ["I'm sure he's okay."]
+      ContentLine @39: "He's tougher than me. He has to be okay." #from:anna
+    Choice @40-41: * ["Keep trying him."]
+      ContentLine @41: "I've called him twenty times. It doesn'…" #from:anna
+    Gather @42: -
+    ContentLine @43: "There's one more thing." #from:anna
+    ContentLine @44: "The manager is still here. His name tag…" #from:anna
+    ContentLine @45: "He got bitten on the arm when he was cl…" #from:anna
+    ContentLine @46: "That was about two hours ago. He hasn't…" #from:anna
+    ContentLine @47: "I keep looking over to check. I can't s…" #from:anna
+    Choice @48-49: * ["Stay away from him for now."]
+      ContentLine @49: "I'm not going anywhere near him. Don't …" #from:anna
+    Choice @50-51: * ["Is he definitely dead?"]
+      ContentLine @51: "I think so. He's grey. His eyes are ope…" #from:anna
+    Gather @52: -
+    ContentLine @53: "Okay." #from:anna
+    ContentLine @54: "I'm really glad you're here. Please don…" #from:anna
+    ContentLine @55: "I need to figure out what to do before …" #from:anna
+    DivertLine @56: -> hub
+    Trivia @57: blank
+    Trivia @58: comment "// ------------------------------------…"
+    Trivia @59: comment "// HUB — options A / B / C / D"
+    Trivia @60: comment "// ------------------------------------…"
+    Trivia @61: blank
+  Knot @62-73: hub
+    ContentLine @63: {&"So what do I do?"|"What should I do now?"|"Okay. What next?"|"Tell me what you think. I trust you."} #from:anna
+    Choice @64: + ["Stay there. Barricade yourself in, you …"] -> a_barricade
+    Choice @65: + ["You can't sleep there. You need to get …"] -> b_escape
+    Choice @66: + {body_location == "main" and not searche…} ["Go check on Gary."] -> c_body
+    Choice @67: + {body_location == "main" and searched_bo…} ["Go back to Gary. Move him out of sight."] -> c_body
+    Choice @68: + {weapon == "none"} ["Find something to defend yourself with."] -> d_weapon
+    Trivia @69: blank
+    Trivia @70: comment "// ------------------------------------…"
+    Trivia @71: comment "// (A) BARRICADE"
+    Trivia @72: comment "// ------------------------------------…"
+    Trivia @73: blank
+  Knot @74-85: a_barricade
+    CondBlock @75-80: {a_barricade == 1:}
+      CondBranch @76-77: implicit a_barricade == 1
+        ContentLine @76: "Okay. Yes. That makes sense." #from:anna
+        ContentLine @77: "There's enough food in here to last for…" #from:anna
+      CondBranch @78-79: else
+        ContentLine @79: "Back to the barricade plan then." #from:anna
+    ContentLine @81: "I could push the shelving units against…" #from:anna
+    Choice @82: + ["Push the shelves against the doors."] -> a_shelving
+    Choice @83: + ["Go look at the storage room."] -> a_storage
+    Choice @84: + ["Actually, forget it. You should get out…"] -> b_escape
+    Trivia @85: blank
+  Knot @86-91: a_shelving
+    ContentLine @87: "The front is mostly glass, but the shel…" #from:anna
+    ContentLine @88: "It's going to be loud though. And heavy." #from:anna
+    Choice @89: + ["Do it. Barricade the front."] -> barricade_front
+    Choice @90: + ["What about the storage room instead?"] -> a_storage
+    Trivia @91: blank
+  Knot @92-104: a_storage
+    CondBlock @93-101: {a_storage == 1:}
+      CondBranch @94-98: implicit a_storage == 1
+        ContentLine @94: "Okay. Let me go look. Don't go anywhere." #from:anna #busy:anna:checking-storage:4m
+        ContentLine @95: "I'm back here." #from:anna
+        ContentLine @96: "It's a big concrete room. One metal doo…" #from:anna
+        ContentLine @97: "Pallets of canned food and water. Even …" #from:anna
+        ContentLine @98: "Honestly, it's the first place today wh…" #from:anna
+      CondBranch @99-100: else
+        ContentLine @100: "The storage room. Concrete walls, metal…" #from:anna
+    Choice @102: + ["Grab some food and lock yourself in."] -> barricade_storage
+    Choice @103: + ["Go back to the shelves idea."] -> a_shelving
+    Trivia @104: blank
+  Knot @105-112: barricade_front
+    LogicLine @106: set barricade_spot = "front"
+    ContentLine @107: "Okay. Wish me luck." #from:anna #busy:anna:barricading-front:15m
+    ContentLine @108: "Done." #from:anna
+    ContentLine @109: "My arms are jelly. Three shelf units ac…" #from:anna
+    ContentLine @110: "Nobody's getting through that quietly." #from:anna
+    DivertLine @111: -> after_barricade
+    Trivia @112: blank
+  Knot @113-120: barricade_storage
+    LogicLine @114: set barricade_spot = "storage"
+    ContentLine @115: "Okay. Give me a bit to drag stuff in." #from:anna #busy:anna:barricading-storage:12m
+    ContentLine @116: "I'm in." #from:anna
+    ContentLine @117: "Water, canned peaches, crackers, and a …" #from:anna
+    ContentLine @118: "It feels like a bunker. A bunker that s…" #from:anna
+    DivertLine @119: -> after_barricade
+    Trivia @120: blank
+  Knot @121-134: after_barricade
+    LogicLine @122: set post_barricade = true
+    CondBlock @123-125: {body_location != "main" and weapon != "…:}
+      CondBranch @124: implicit body_location != "main" and weapon != "…
+        DivertLine @124: -> j_event
+    ContentLine @126: "There's still some daylight left. I don…" #from:anna
+    ContentLine @127: "Is there anything else I should do befo…" #from:anna
+    Choice @128: + {body_location == "main"} ["Deal with Gary first."] -> c_body
+    Choice @129: + {weapon == "none"} ["Find something to defend yourself with …"] -> d_weapon
+    Trivia @130: blank
+    Trivia @131: comment "// ------------------------------------…"
+    Trivia @132: comment "// (C) THE BODY — (E) move / (F) search"
+    Trivia @133: comment "// ------------------------------------…"
+    Trivia @134: blank
+  Knot @135-145: c_body
+    CondBlock @136-142: {c_body == 1:}
+      CondBranch @137-139: implicit c_body == 1
+        ContentLine @137: "Okay. Going over to him." #from:anna
+        ContentLine @138: "He's still sitting against the checkout…" #from:anna
+        ContentLine @139: "There's a big keyring on his belt." #from:anna
+      CondBranch @140-141: else
+        ContentLine @141: "I'm back with Gary. He still hasn't mov…" #from:anna
+    Choice @143: + {not searched_body} ["Search his pockets."] -> f_search
+    Choice @144: + ["Move him somewhere out of sight."] -> e_move
+    Trivia @145: blank
+  Knot @146-156: f_search
+    LogicLine @147: set searched_body = true
+    ContentLine @148: "Don't look at his face, Anna. Don't loo…" #from:anna #busy:anna:searching-body:10s
+    ContentLine @149: "Got them." #from:anna
+    ContentLine @150: "His wallet, a lighter, and the keys." #from:anna
+    ContentLine @151: "The tags say OFFICE and ROOF CAGE." #from:anna
+    LogicLine @152: set has_keys = true
+    ContentLine @153: "I'm going to wash my hands for about an…" #from:anna
+    ContentLine @154: {post_barricade: -> j_event}
+    DivertLine @155: -> hub
+    Trivia @156: blank
+  Knot @157-166: e_move
+    ContentLine @158: "I really don't want to touch him." #from:anna
+    ContentLine @159: "But I can't keep looking at him either.…" #from:anna
+    Choice @160-162: + ["The loading bay out back."]
+      LogicLine @161: set body_location = "loading_bay"
+      DivertLine @162: -> e_moving
+    Choice @163-165: + ["The walk-in freezer."]
+      LogicLine @164: set body_location = "freezer"
+      DivertLine @165: -> e_moving
+    Trivia @166: blank
+  Knot @167-181: e_moving
+    ContentLine @168: "Okay. I'll use a pallet trolley. Give m…" #from:anna #busy:anna:moving-body:5m
+    CondBlock @169-173: {body_location == "loading_bay":}
+      CondBranch @170: implicit body_location == "loading_bay"
+        ContentLine @170: "He's in the loading bay. I left him by …" #from:anna
+      CondBranch @171-172: else
+        ContentLine @172: "He's in the freezer. I closed the door …" #from:anna
+    ContentLine @174: "I said sorry to him. Is that weird?" #from:anna
+    ContentLine @175: {post_barricade: -> j_event}
+    DivertLine @176: -> hub
+    Trivia @177: blank
+    Trivia @178: comment "// ------------------------------------…"
+    Trivia @179: comment "// (D) WEAPON"
+    Trivia @180: comment "// ------------------------------------…"
+    Trivia @181: blank
+  Knot @182-187: d_weapon
+    ContentLine @183: "You're right. I've got nothing. Not eve…" #from:anna
+    ContentLine @184: "Where should I look?" #from:anna
+    Choice @185: + ["The kitchenware aisle."] -> d_products
+    Choice @186: + ["The storage room."] -> d_storage
+    Trivia @187: blank
+  Knot @188-195: d_products
+    ContentLine @189: "Kitchenware is aisle seven. Give me a f…" #from:anna #busy:anna:searching-aisles:5m
+    ContentLine @190: "Found a meat cleaver. A proper heavy on…" #from:anna
+    ContentLine @191: "I've never held anything that felt so w…" #from:anna
+    LogicLine @192: set weapon = "cleaver"
+    ContentLine @193: {post_barricade: -> j_event}
+    DivertLine @194: -> hub
+    Trivia @195: blank
+  Knot @196-207: d_storage
+    ContentLine @197: "Going to the back. One second." #from:anna #busy:anna:searching-storage:5m
+    ContentLine @198: "There was a toolbox under the shelving.…" #from:anna
+    ContentLine @199: "It's heavy. Good heavy." #from:anna
+    LogicLine @200: set weapon = "pry_bar"
+    ContentLine @201: {post_barricade: -> j_event}
+    DivertLine @202: -> hub
+    Trivia @203: blank
+    Trivia @204: comment "// ------------------------------------…"
+    Trivia @205: comment "// (B) ESCAPE"
+    Trivia @206: comment "// ------------------------------------…"
+    Trivia @207: blank
+  Knot @208-218: b_escape
+    CondBlock @209-213: {b_escape == 1:}
+      CondBranch @210: implicit b_escape == 1
+        ContentLine @210: "Okay. Leaving. I don't think I could've…" #from:anna
+      CondBranch @211-212: else
+        ContentLine @212: "Okay. Getting out." #from:anna
+    ContentLine @214: "How though?" #from:anna
+    Choice @215: + ["Go up to the roof and look around first."] -> b_roof
+    Choice @216: + {not has_backpack} ["Pack some food first. Find a bag."] -> b_backpack
+    Choice @217: + ["Try the loading bay out back."] -> b_loading
+    Trivia @218: blank
+  Knot @219-240: b_roof
+    CondBlock @220-232: {scouted_roof:}
+      CondBranch @221-222: implicit scouted_roof
+        ContentLine @221: "Going back up." #from:anna #busy:anna:climbing-roof:2m
+        ContentLine @222: "Okay, I'm on the roof again." #from:anna
+      CondBranch @223-231: else
+        ContentLine @224: "There's a hatch above the staff stairs.…" #from:anna #busy:anna:climbing-roof:2m
+        ContentLine @225: "I'm on the roof." #from:anna
+        ContentLine @226: "The wind is so loud up here. The whole …" #from:anna
+        ContentLine @227: "I can see two places that still have li…" #from:anna
+        ContentLine @228: "The school on the hill. There are buses…" #from:anna
+        ContentLine @229: "And the hospital. A helicopter just lan…" #from:anna
+        ContentLine @230: "Tomas might be in there." #from:anna
+        LogicLine @231: set scouted_roof = true
+    CondBlock @233-237: {has_keys:}
+      CondBranch @234: implicit has_keys
+        ContentLine @234: "The ladder cage is here. One of Gary's …" #from:anna
+      CondBranch @235-236: else
+        ContentLine @236: "There's a ladder down the back wall, bu…" #from:anna
+    Choice @238: + ["Come back down."] -> roof_down
+    Choice @239: + {has_keys} ["Use the keys. Take the ladder down."] -> ladder_choice
+    Trivia @240: blank
+  Knot @241-245: roof_down
+    ContentLine @242: "Coming down." #from:anna #busy:anna:climbing-down:2m
+    ContentLine @243: "Okay, I'm inside again." #from:anna
+    DivertLine @244: -> hub
+    Trivia @245: blank
+  Knot @246-252: b_backpack
+    ContentLine @247: "There's a rack of school backpacks by t…" #from:anna #busy:anna:packing:5m
+    ContentLine @248: "Packed. Water, peanut butter, protein b…" #from:anna
+    ContentLine @249: "It's pink and has a unicorn on it. Nobo…" #from:anna
+    LogicLine @250: set has_backpack = true
+    DivertLine @251: -> hub
+    Trivia @252: blank
+  Knot @253-262: b_loading
+    ContentLine @254: "Okay. The loading bay." #from:anna
+    CondBlock @255-257: {body_location == "loading_bay":}
+      CondBranch @256: implicit body_location == "loading_bay"
+        DivertLine @256: -> loading_zombie
+    ContentLine @258: "Going to the shutter." #from:anna #busy:anna:loading-bay:3m
+    ContentLine @259: "The shutter goes up. The alley is empty." #from:anna
+    ContentLine @260: "I can see the school from here. It's no…" #from:anna
+    DivertLine @261: -> end_school
+    Trivia @262: blank
+  Knot @263-269: loading_zombie
+    ContentLine @264: "Going to the shutter." #from:anna #busy:anna:loading-bay:3m
+    ContentLine @265: "Something is moving under the tarp." #from:anna
+    ContentLine @266: "It's Gary. Gary is getting up." #from:anna
+    ContentLine @267: "I'm running. Roof. ROOF." #from:anna
+    DivertLine @268: -> roof_forced
+    Trivia @269: blank
+  Knot @270-278: roof_forced
+    ContentLine @271: "I'm up. I'm on the roof. I pulled the h…" #from:anna
+    CondBlock @272-277: {has_keys:}
+      CondBranch @273-274: implicit has_keys
+        ContentLine @273: "I have the keys. I can take the ladder." #from:anna
+        DivertLine @274: -> ladder_choice
+      CondBranch @275-276: else
+        DivertLine @276: -> end_roof
+    Trivia @278: blank
+  Knot @279-292: ladder_choice
+    CondBlock @280-283: {not scouted_roof:}
+      CondBranch @281-282: implicit not scouted_roof
+        ContentLine @281: "From up here I can see two places with …" #from:anna
+        LogicLine @282: set scouted_roof = true
+    ContentLine @284: "The cage is open." #from:anna
+    ContentLine @285: "Where do I go? The school or the hospit…" #from:anna
+    Choice @286: + ["The school."] -> end_school
+    Choice @287: + ["The hospital."] -> end_hospital
+    Trivia @288: blank
+    Trivia @289: comment "// ------------------------------------…"
+    Trivia @290: comment "// (J) ZOMBIES BREAK IN — fires only af…"
+    Trivia @291: comment "// ------------------------------------…"
+    Trivia @292: blank
+  Knot @293-330: j_event
+    ContentLine @294: "Okay. I'm going to try to rest a bit. I…" #from:anna #busy:anna:resting:20m
+    ContentLine @295: "I couldn't sleep." #from:anna
+    ContentLine @296: "Can I tell you something random?" #from:anna
+    ContentLine @297: "I keep opening Tomas's coffee photo. Ju…" #from:anna
+    ContentLine @298: "When we were kids he used to walk me to…" #from:anna
+    ContentLine @299: "Funny what you think about at times lik…" #from:anna
+    CondBlock @300-304: {barricade_spot == "front":}
+      CondBranch @301: implicit barricade_spot == "front"
+        ContentLine @301: "Anyway. I've got the shelves at the fro…" #from:anna
+      CondBranch @302-303: else
+        ContentLine @303: "Anyway. I've got the storage room door." #from:anna
+    ContentLine @305: "If anything happens, there's the roof h…" #from:anna
+    CondBlock @306-308: {has_keys:}
+      CondBranch @307: implicit has_keys
+        ContentLine @307: "And Gary's keys." #from:anna
+    ContentLine @309: "Wait." #from:anna
+    ContentLine @310: "Something just broke. Glass. At the fro…" #from:anna
+    CondBlock @311-315: {barricade_spot == "front":}
+      CondBranch @312: implicit barricade_spot == "front"
+        ContentLine @312: "The shelves are moving. Something is pu…" #from:anna
+      CondBranch @313-314: else
+        ContentLine @314: "They're inside the store. I can hear th…" #from:anna
+    CondBlock @316-318: {body_location == "main":}
+      CondBranch @317: implicit body_location == "main"
+        ContentLine @317: "And something is moving by the checkout…" #from:anna
+    CondBlock @319-326: {multi}
+      CondBranch @320-321: - weapon == "cleaver"
+        ContentLine @321: "I have the cleaver. I don't want to use…" #from:anna
+      CondBranch @322-323: - weapon == "pry_bar"
+        ContentLine @323: "I have the pry bar. I don't want to use…" #from:anna
+      CondBranch @324-325: else
+        ContentLine @325: "I don't even have anything to fight wit…" #from:anna
+    ContentLine @327: "What do I do??" #from:anna
+    Choice @328: + ["Get to the roof. Now."] -> j_roof
+    Choice @329: + ["Loading bay. Get out the back."] -> b_loading
+    Trivia @330: blank
+  Knot @331-338: j_roof
+    ContentLine @332: "Running." #from:anna #busy:anna:running-to-roof:2m
+    DivertLine @333: -> roof_forced
+    Trivia @334: blank
+    Trivia @335: comment "// ------------------------------------…"
+    Trivia @336: comment "// ENDINGS — all \"to be continued\""
+    Trivia @337: comment "// ------------------------------------…"
+    Trivia @338: blank
+  Knot @339-348: end_school
+    ContentLine @340: "I'm going. I'll text you when I get the…" #from:anna #busy:anna:going-to-school:5m
+    ContentLine @341: "I made it." #from:anna
+    ContentLine @342: "The gate was chained, but I climbed it.…" #from:anna
+    ContentLine @343: "They're letting me in." #from:anna
+    ContentLine @344: "Thank you. I mean it. I wouldn't have l…" #from:anna
+    ContentLine @345: "Don't disappear on me, okay?" #from:anna
+    TagLine @346: #ending:school
+    DivertLine @347: -> END
+    Trivia @348: blank
+  Knot @349-357: end_hospital
+    ContentLine @350: "I'm going. I'll text you when I get the…" #from:anna #busy:anna:going-to-hospital:5m
+    ContentLine @351: "I'm at the hospital." #from:anna
+    ContentLine @352: "There are soldiers at the entrance. The…" #from:anna
+    ContentLine @353: "I'm going to find Tomas. He has to be h…" #from:anna
+    ContentLine @354: "Thank you for staying with me. Please k…" #from:anna
+    TagLine @355: #ending:hospital
+    DivertLine @356: -> END
+    Trivia @357: blank
+  Knot @358-366: end_roof
+    ContentLine @359: "The ladder cage is locked. I don't have…" #from:anna
+    ContentLine @360: "Gary had them. Gary still has them." #from:anna
+    ContentLine @361: "They're banging on the hatch. It's hold…" #from:anna
+    ContentLine @362: {has_backpack: "At least I have the unicorn backpack. F…"|"I don't have any food up here. Nothing."} #from:anna
+    ContentLine @363: "Please don't stop texting me." #from:anna
+    ContentLine @364: "I'm going to figure this out. I am." #from:anna
+    TagLine @365: #ending:roof_trapped
+    DivertLine @366: -> END

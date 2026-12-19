@@ -1,0 +1,74 @@
+Document
+  Trivia @1: comment "// Two-character fixture: Anna (starts …"
+  Trivia @2: comment "// Exercises: lanes, roots via @root an…"
+  Trivia @3: comment "// untimed busy + free, logout, kill, c…"
+  Trivia @4: blank
+  VarDecl @5: told_marek = false
+  VarDecl @6: marek_trusts = 0
+  Trivia @7: blank
+  DivertLine @8: -> start
+  Trivia @9: blank
+  Knot @10-21: start
+    ContentLine @11: "Hey, are you there?" #from:anna
+    ContentLine @12: "My cousin Marek wants to talk to you. I…" #from:anna #unlock:marek
+    Choice @13-15: * ["Sure, I'll message him."]
+      ContentLine @14: "Thanks. He's a bit intense." #from:anna
+      LogicLine @15: set told_marek = true
+    Choice @16-17: * ["Why me?"]
+      ContentLine @17: "Because you answered. Nobody else does." #from:anna
+    Gather @18: -
+    ContentLine @19: "Okay, I need to go quiet for a while." #from:anna #busy:anna:hiding
+    DivertLine @20: -> anna_wait
+    Trivia @21: blank
+  Knot @22-30: anna_wait
+    CondBlock @23-27: {told_marek:}
+      CondBranch @24: implicit told_marek
+        ContentLine @24: "Did Marek message you yet?" #from:anna #delay:20m
+      CondBranch @25-26: else
+        ContentLine @26: "I'm back. Sorry." #from:anna #delay:20m
+    Choice @28: + ["He did."] -> anna_relief
+    Choice @29: + ["Not yet."] -> anna_wait_again
+    Trivia @30: blank
+  Knot @31-34: anna_wait_again
+    ContentLine @32: "Okay. I'll check again later." #from:anna #free:anna #logout
+    DivertLine @33: -> anna_wait
+    Trivia @34: blank
+  Knot @35-39: anna_relief
+    ContentLine @36: "Good. Look after each other." #from:anna #typing:4s
+    TagLine @37: #ending:together
+    DivertLine @38: -> END
+    Trivia @39: blank
+  Knot @40-45: marek_start
+    ContentLine @41: "You're the one Anna told me about." #from:marek
+    ContentLine @42: "I'm on the bridge. It's bad here." #from:marek #typing:6s
+    Choice @43: + ["Stay where you are."] -> marek_stay
+    Choice @44: + ["Run."] -> marek_run
+    Trivia @45: blank
+  Knot @46-52: marek_stay
+    LogicLine @47: set marek_trusts += 1
+    ContentLine @48: "Okay. Staying." #from:marek #busy:marek:watching-the-road:10m
+    ContentLine @49: "Something's coming up the road." #from:marek
+    Choice @50: + ["Hide."] -> marek_hide
+    Choice @51: + ["Run now."] -> marek_run
+    Trivia @52: blank
+  Knot @53-61: marek_hide
+    CondBlock @54-58: {marek_trusts > 0:}
+      CondBranch @55: implicit marek_trusts > 0
+        ContentLine @55: "I trust you. Hiding under the truck." #from:marek
+      CondBranch @56-57: else
+        ContentLine @57: "Fine. Hiding." #from:marek
+    ContentLine @59: "It walked past." #from:marek #delay:2m
+    DivertLine @60: -> anna_relief
+    Trivia @61: blank
+  Knot @62-67: marek_run
+    ContentLine @63: "Running." #from:marek #checkpoint:marek_run:Marek runs: the bad path
+    ContentLine @64: "They're faster than me." #from:marek #kill:marek
+    TagLine @65: #ending:marek_lost
+    DivertLine @66: -> END
+    Trivia @67: blank
+  LayoutBlock @68-72: 5 lines
+    LayoutEntry @68: header
+    LayoutEntry @69: @layout v1
+    LayoutEntry @70: @root anna start
+    LayoutEntry @71: @pos start 0 40
+    LayoutEntry @72: @pos anna_wait 340 40
