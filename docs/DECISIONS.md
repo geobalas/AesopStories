@@ -32,3 +32,20 @@ One line of reasoning per decision. Newest at the bottom of each section.
 - **Node ids** are sequential integers per parse. They're not stable across re-parses; later stages that need stable selection will key on spans/names.
 - **Golden outlines** live next to their fixture (`fixtures/anna/story.outline.txt`, `fixtures/syntax-torture.outline.txt`, …), as PLAN.md's checklist expects. They're new files, not edits to fixtures. Regenerate with `UPDATE_GOLDEN=1 npm run test` and review the diff.
 - **Benchmark budget** is enforced locally (50 ms) and relaxed on CI (250 ms) where runners are noisy; numbers are always printed.
+
+## Stage 2 — Story model and graph
+
+- **zod 4** is the schema library from the stack table. Schemas use `looseObject`, so unknown properties in characters.json/endings.json are kept (the files are edited by patch anyway). An empty JSON file means "missing" and parses as `[]` / `{}` with `missing: true`.
+- **Tag arguments** are split on `:` and trimmed. For `checkpoint`/`anchor` the label takes the rest of the tag, colons included (`restLast` in TAG_SPECS). Every tag records which TAG_SPECS variant it matches (`variant`), or none, so validation can report arity/format problems without re-parsing.
+- **`resolveRoots`:** the first `@root` line per contact wins; explicit roots are kept even when the knot doesn't exist (validation reports it); the top-divert rule applies only if the target knot exists.
+- **Divert resolution** follows Ink's lookup: END/DONE, then labels and stitches of the current knot, then knots; dotted paths are `knot.stitch`, `knot.label`, `knot.stitch.label`, `stitch.label`. Unresolved targets become `kind: 'unknown'` and their edges are `missing`.
+- **Edges from replies:** every divert inside a reply's body is an edge *from the reply* (`fromItem` = the choice). Conditions are counted from the reply inward, so a reply inside a `{…}` block draws a solid edge (the bubble itself is what's conditional); its own `{…}` condition is recorded as `choiceCondition`.
+- **Edge labels:** nested conditions are joined with ` and `; an else branch contributes `else`.
+- **Internal edges** (diverts to a stitch or label of the same knot) are kept but flagged `internal`, and ignored for back-edges and lanes.
+- **Unlock edges** go to the contact's resolved root (no edge if it has none). They count for reachability but not for back-edges or lane inheritance: they're decorative pointers, not conversation flow.
+- **Back-edge DFS** starts from the entries (top divert + roots) sorted by source order, then from every unvisited knot in source order, so every edge is classified even in unreachable parts.
+- **Lanes:** only senders listed in characters.json count towards a knot's dominant sender, so a scene whose only sender is an unknown contact goes to "Unassigned" (TAG002 will flag the contact). If characters.json is broken, every sender counts. Inheritance uses the first incoming flow edge from another knot.
+- **Model shape:** a gather's (or branch head's) same-line content becomes a message item that shares the gather's `cstId`. A line that is only `{cond: -> a}` / `{cond: -> a|-> b}` becomes a `cond` item with `inline: true`. Several `{…}` conditions on a reply are combined as `(a) and (b)`. All assignment operators (`=`, `+=`, `-=`, `++`, `--`) are `set` items with an `op`; `~ temp …` stays `logic`.
+- **`exprRefs`** extracts identifiers from expressions, skipping string contents, keywords (`and`, `not`, `mod`, …) and function names (identifiers followed by `(`).
+- **Layout reading** (`src/layout/positions.ts`) was needed now for `@root`. A second `@pos` for the same knot is ignored and listed with the unknown entries.
+- **`applyPatches`** throws `PatchConflictError` on overlapping patches, two insertions at the same offset, or out-of-range offsets. An insertion at the start of a replaced range lands in front of the replacement.
