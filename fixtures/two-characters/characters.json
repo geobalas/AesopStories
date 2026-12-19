@@ -1,0 +1,4 @@
+[
+  { "id": "anna", "name": "Anna", "avatarColor": "#A65D57", "startsUnlocked": true },
+  { "id": "marek", "name": "Marek", "avatarColor": "#3E7C8C", "startsUnlocked": false }
+]

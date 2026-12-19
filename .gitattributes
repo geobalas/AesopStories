@@ -1,0 +1,2 @@
+# Fixtures must stay byte-exact (line endings, BOMs, tabs).
+fixtures/** -text
