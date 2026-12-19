@@ -17,10 +17,13 @@
     "compile-fixtures": "tsx scripts/compile-fixtures.ts"
   },
   "dependencies": {
+    "@xyflow/react": "^12.12.1",
+    "elkjs": "^0.12.2",
     "inkjs": "^2.4.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "zod": "^4.6.7"
+    "zod": "^4.6.7",
+    "zustand": "^5.1.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

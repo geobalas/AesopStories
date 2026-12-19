@@ -49,3 +49,20 @@ One line of reasoning per decision. Newest at the bottom of each section.
 - **`exprRefs`** extracts identifiers from expressions, skipping string contents, keywords (`and`, `not`, `mod`, …) and function names (identifiers followed by `(`).
 - **Layout reading** (`src/layout/positions.ts`) was needed now for `@root`. A second `@pos` for the same knot is ignored and listed with the unknown entries.
 - **`applyPatches`** throws `PatchConflictError` on overlapping patches, two insertions at the same offset, or out-of-range offsets. An insertion at the start of a replaced range lands in front of the replacement.
+
+## Stage 3 — Read-only canvas
+
+- **React Flow is pinned to v12** (`@xyflow/react@^12.12`), as the stack table says; npm's latest is v13. Upgrading is a separate decision.
+- **The React Flow attribution stays visible** (hiding it is meant for Pro subscribers).
+- **New folder `src/view/`** for the pure view model (`cards.ts`), the sources → derived pipeline (`derive.ts`) and the React Flow mapping (`flow.ts`). CLAUDE.md §5 doesn't name a home for "view model (cards)"; keeping it outside `ui/` keeps it unit-testable.
+- **`layout/elk.ts` is pure** (ELK is injected); the browser-only worker wrapper and cache live in `layout/elkClient.ts`.
+- **Saved positions and free space:** cards with a saved `@pos` keep it exactly. The other cards of the same lane are laid out by ELK and placed to the right of that lane's saved cards (100 px gap). Lanes without saved cards are laid out from x = 0 below the previous lane.
+- **Lanes:** every character in characters.json gets a band (in file order), even if empty; then bands for other senders (only when characters.json is broken); then "Unassigned" if it has cards.
+- **Condition blocks are sized by their tallest tab**, so switching tabs never makes a card overlap its neighbours. Edges leaving an item in a hidden tab are drawn from the block's edge handle instead.
+- **Reply bubbles show their target:** the reply's inline divert, or the unconditional divert that ends its inline reply (that divert isn't repeated in the body).
+- **Weave forks** are side by side (up to three columns) only at the top level of a card; forks inside a reply's body are stacked (columns would be unreadably narrow).
+- **Bubble text:** sequences show their first variant followed by ↻ (the card header's "↻ n variants" badge covers opening cycles); inline conditionals show as `[if cond: a / b]`.
+- **`# ending:x` followed by `-> END`** renders as one end row ("■ Ending: <title>"); a plain `-> END` is "■ End".
+- **View settings and the selected tab per condition block** are remembered in localStorage (keys `story-graph:view`, `story-graph:tabs`). Tab keys are `<scene>#<n>` (n-th block in the scene).
+- **Dev fixtures** (`?fixture=anna`, links on the start screen) load through `import.meta.glob` guarded by `import.meta.env.DEV`; the production build contains no fixture text (checked).
+- **`scripts/screenshot.mjs`** captures a fixture (optionally zoomed on a scene) from a running dev server, for stage reports.
