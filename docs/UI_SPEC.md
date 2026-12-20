@@ -78,6 +78,8 @@ Shows a form for the selected thing. Edits apply as you type (debounced 300 ms; 
 
 ## 7. Left sidebar
 
+**Notes** (stage 10) sit at the top of the sidebar: the first few lines of the story notes and an *Open notes* button, which opens a large plain-text editor over the canvas (Esc closes it). Notes are saved as comments at the top of `story.ink` (docs/PLAN.md, stage 10).
+
 - **Characters:** list with color dot, name, id, "starts unlocked" toggle, message count. Add / edit (id auto-slug from name, editable until referenced, then "Change id…" updates references) / drag to reorder lanes / delete (blocked while referenced, with a list of uses). Choose a color from a palette of 12 plus a custom hex.
 - **Endings:** list with title. The editor has fields for id, title and body (multi-line; paragraphs separated by blank lines). "Used by" shows the scenes that reference it, and "Add ending here" inserts it into the selected scene.
 - **Story facts (VARs):** name, default value, type badge. "Read in" / "Changed in" lists link to the items. Add / rename / delete (delete blocked while referenced).

@@ -1,8 +1,8 @@
 # Build plan
 
-There are 12 stages. Each stage ends with all tests passing, a manual checklist, and a stop for approval. Each stage has a **prompt** you can paste into Claude Code. Every prompt assumes Claude Code has already read `CLAUDE.md`.
+There are 13 stages. Each stage ends with all tests passing, a manual checklist, and a stop for approval. Each stage has a **prompt** you can paste into Claude Code. Every prompt assumes Claude Code has already read `CLAUDE.md`.
 
-The writer can start using the tool after **stage 6** (open, view, save, edit text and waits). Stages 7–9 make it a full authoring tool. Stages 10–11 add preview and polish. The tool is a plain website used in a browser tab, not an installable app (PWA).
+The writer can start using the tool after **stage 6** (open, view, save, edit text and waits). Stages 7–10 make it a full authoring tool. Stages 11–12 add preview and polish. The tool is a plain website used in a browser tab, not an installable app (PWA).
 
 | # | Stage | Writer can… |
 |---|---|---|
@@ -16,8 +16,9 @@ The writer can start using the tool after **stage 6** (open, view, save, edit te
 | 7 | Editing II: replies and scenes | branch, wire, create and rename scenes |
 | 8 | Editing III: conditions and facts | conditions, visit variants, cycles, variables, raw Ink |
 | 9 | Characters, endings, lanes | manage cast and endings, multi-character stories |
-| 10 | Play preview | play-test from any scene |
-| 11 | Deploy and polish | use shortcuts and find, follow a guide |
+| 10 | Story notes | keep free-form story notes next to the dialogues |
+| 11 | Play preview | play-test from any scene |
+| 12 | Deploy and polish | use shortcuts and find, follow a guide |
 
 ---
 
@@ -183,7 +184,7 @@ The writer can start using the tool after **stage 6** (open, view, save, edit te
 
 **Manual checklist**
 - [ ] Build a 3-scene branch from scratch without touching Ink, and it compiles.
-- [ ] Rename `hub` to `crossroads` in a copy of anna, and it still compiles and plays the same (compare with the stage 10 preview later, or with inklecate now).
+- [ ] Rename `hub` to `crossroads` in a copy of anna, and it still compiles and plays the same (compare with the stage 11 preview later, or with inklecate now).
 - [ ] Drop-on-card and drop-on-empty both feel obvious.
 
 ---
@@ -226,11 +227,47 @@ The writer can start using the tool after **stage 6** (open, view, save, edit te
 
 ---
 
-## Stage 10 — Play preview
+## Stage 10 — Story notes
+
+The writer keeps free-form notes (the story outline, character backgrounds, reminders) next to the dialogues. They are saved inside `story.ink` as Ink comments, so they travel with the story, the developer sees them, and the game ignores them.
+
+**Format** (add to `docs/INK_FORMAT.md` §5 next to the layout block)
+
+```
+// ═══ story-graph · notes ═══
+// Anna is 24, works nights at the supermarket.
+//
+// Act 1: the outbreak starts while she's on shift.
+```
+
+- A comment run at the **top of the file** (after a BOM, before any other non-blank line) that starts with the exact header line is a `NotesBlock` CST node. It ends at the first line that doesn't start with `//`. Anywhere else, the same text is an ordinary comment.
+- Each note line is written as `// ` + text; an empty note line is written as `//`. Reading strips exactly one `//` and one following space, so a note line that itself starts with `//` round-trips.
+- The block is followed by one blank line. It's created when the notes first become non-empty, and removed (with that blank line) when they're emptied. Opening and saving without touching the notes adds nothing (golden rule 1).
+- The file's line ending is used. Editing the notes replaces only the block's span.
 
 **Prompt**
 
-> Implement stage 10: the Play panel (docs/UI_SPEC.md §9) using inkjs in the compile worker (compile the current source, run from a root or from the selected scene via `ChoosePathString`, with pre-set VARs). Map tags to chat events: per-contact threads, wait rows with speed toggle (instant default), busy/free/offline/kill/unlock system rows, endings as cards using endings.json. Highlight the current scene on the canvas. Restart, and "jump to scene" from bubbles. Runtime errors inline. Unit-test the tag→event mapper. E2E: play anna from start choosing the first reply each time until a choice set repeats, and assert the sequence of bubbles for the first two scenes. Stop after stage 10 and report.
+> Implement stage 10: story notes. Add `NotesBlock` to the parser (format above, also documented in docs/INK_FORMAT.md), `Story.notes: string | undefined` in the model, and one edit op `setNotes(text)` that creates, replaces or removes the block. UI: a **Notes** section at the top of the left sidebar showing the first lines, and an "Open notes" button that opens a large plain-text editor (a wide panel over the canvas, closable with Esc, monospace off, soft-wrapped). Typing autosaves like any other edit, and one typing session is one undo step. Notes are not shown on the canvas and don't affect layout or validation. Stop after stage 10 and report.
+
+**Acceptance tests**
+- Round-trip: fixtures with and without a notes block, plus CRLF, a BOM and a block that is the whole file.
+- A comment run with the header that isn't at the top of the file is ordinary trivia.
+- `setNotes` exact output: create (in a file with VARs at the top, and in a file starting with a knot), edit, clear (removes the block and its blank line), text with blank lines, lines starting with `//`, `*/`, `{`, `#` and `->`, and non-ASCII text.
+- After `setNotes`, every fixture still compiles with inkjs.
+- E2E: type notes, reload the page, and the notes are back. `story.ink` on the memory disk starts with the block.
+
+**Manual checklist**
+- [ ] Write a page of notes in anna, close the tab, reopen the folder: the notes are there.
+- [ ] Open `story.ink` in a text editor: the notes are at the top as comments, and the game (or inklecate) still runs the story unchanged.
+- [ ] Undo after typing a paragraph removes that paragraph in one step.
+
+---
+
+## Stage 11 — Play preview
+
+**Prompt**
+
+> Implement stage 11: the Play panel (docs/UI_SPEC.md §9) using inkjs in the compile worker (compile the current source, run from a root or from the selected scene via `ChoosePathString`, with pre-set VARs). Map tags to chat events: per-contact threads, wait rows with speed toggle (instant default), busy/free/offline/kill/unlock system rows, endings as cards using endings.json. Highlight the current scene on the canvas. Restart, and "jump to scene" from bubbles. Runtime errors inline. Unit-test the tag→event mapper. E2E: play anna from start choosing the first reply each time until a choice set repeats, and assert the sequence of bubbles for the first two scenes. Stop after stage 11 and report.
 
 **Manual checklist**
 - [ ] Play anna to each of the three endings.
@@ -239,11 +276,11 @@ The writer can start using the tool after **stage 6** (open, view, save, edit te
 
 ---
 
-## Stage 11 — Deploy and polish
+## Stage 12 — Deploy and polish
 
 **Prompt**
 
-> Implement stage 11: a deploy workflow to GitHub Pages (or Netlify, whichever is in DECISIONS.md) for a plain static site (no service worker, no PWA), Find (Cmd/Ctrl+F), minimap toggle, all shortcuts from UI_SPEC §11, the empty states, the error boundary ("Your work is saved in Versions"), and the story summary in the empty inspector. Run a performance pass on the 3,000-line benchmark (parse+analyse+validate < 50 ms, interaction stays at 60 fps, layout < 1 s). Write `docs/WRITER_GUIDE.md`: a short, friendly guide for the writer with screenshots (opening a story, writing messages, replies and scenes, waits, conditions, characters, endings, play-testing, versions, handing files over). Stop after stage 11 and report.
+> Implement stage 12: a deploy workflow to GitHub Pages (or Netlify, whichever is in DECISIONS.md) for a plain static site (no service worker, no PWA), Find (Cmd/Ctrl+F), minimap toggle, all shortcuts from UI_SPEC §11, the empty states, the error boundary ("Your work is saved in Versions"), and the story summary in the empty inspector. Run a performance pass on the 3,000-line benchmark (parse+analyse+validate < 50 ms, interaction stays at 60 fps, layout < 1 s). Write `docs/WRITER_GUIDE.md`: a short, friendly guide for the writer with screenshots (opening a story, writing messages, replies and scenes, waits, conditions, characters, endings, play-testing, versions, handing files over). Stop after stage 12 and report.
 
 **Manual checklist**
 - [ ] The deployed site loads in Chrome, and after redeploying a normal reload shows the new version.
