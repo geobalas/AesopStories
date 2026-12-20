@@ -5,7 +5,15 @@
 import type { EditOp } from '../../edits';
 import { tagSpec, type ArgKind } from '../../format/contract';
 import type { Character } from '../../format/files';
-import type { Item, MessageItem, Tag, TagLineItem } from '../../semantics';
+import {
+  factType,
+  type Item,
+  type MessageItem,
+  type Story,
+  type Tag,
+  type TagLineItem,
+} from '../../semantics';
+import type { CondView, ItemView, StoryView } from '../../view/cards';
 import { findItem } from '../../state/editing';
 import { useStore } from '../../state/store';
 
@@ -118,4 +126,48 @@ export function runSelected(make: (cstId: number) => EditOp | undefined, merge?:
   if (id === undefined) return false;
   const op = make(id);
   return op ? st.dispatch(op, merge !== undefined ? { merge } : {}) : false;
+}
+
+/**
+ * The condition a new block or branch starts with: the first true/false story
+ * fact, else another fact, else "first visit to this scene".
+ */
+export function defaultCondition(story: Story, knot: string): string {
+  const facts = story.vars.filter((v) => !v.isConst);
+  const bool = facts.find((v) => factType(v.value) === 'bool');
+  if (bool) return bool.name;
+  const first = facts[0];
+  if (first) {
+    const t = factType(first.value);
+    if (t === 'number') return `${first.name} > 0`;
+    if (t === 'text') return `${first.name} == ${first.value.trim()}`;
+  }
+  return `${knot} == 1`;
+}
+
+/** The view of a condition block (for its tab labels and remembered tab). */
+export function condView(view: StoryView, cstId: number): CondView | undefined {
+  const find = (items: readonly ItemView[]): CondView | undefined => {
+    for (const it of items) {
+      if (it.kind === 'cond') {
+        if (it.cstId === cstId) return it;
+        for (const t of it.tabs) {
+          const f = find(t.items);
+          if (f) return f;
+        }
+      } else if (it.kind === 'reply') {
+        const f = find(it.body);
+        if (f) return f;
+      } else if (it.kind === 'fork') {
+        const f = find(it.replies);
+        if (f) return f;
+      }
+    }
+    return undefined;
+  };
+  for (const c of view.cards) {
+    const f = find(c.items);
+    if (f) return f;
+  }
+  return undefined;
 }

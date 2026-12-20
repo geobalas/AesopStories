@@ -6,6 +6,7 @@ import { buildSymbolTable, collectUsage, type SymbolTable, type Usage } from './
 export * from './model';
 export * from './symbols';
 export * from './graph';
+export * from './conditionRows';
 
 export interface Analysis {
   story: Story;

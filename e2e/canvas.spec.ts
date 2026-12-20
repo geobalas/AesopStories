@@ -17,6 +17,17 @@ test('anna: one card per scene, and the hub card has five reply bubbles', async 
 
 test('condition tabs switch content', async ({ page }) => {
   await openFixture(page, 'anna');
+  // Centre the card so its tabs are big enough to click.
+  await page.evaluate(() =>
+    (
+      window as unknown as {
+        __storyGraph: { store: { getState(): { select(x: object, c: boolean): void } } };
+      }
+    ).__storyGraph.store
+      .getState()
+      .select({ knot: 'a_barricade' }, true),
+  );
+  await page.waitForTimeout(500);
   const scene = card(page, 'a_barricade');
   await expect(scene.getByText('Okay. Yes. That makes sense.')).toBeVisible();
   await scene.getByRole('tab', { name: 'later' }).click();

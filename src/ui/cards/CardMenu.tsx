@@ -79,6 +79,16 @@ export function CardMenu({ name }: { name: string }) {
               <button
                 type="button"
                 role="menuitem"
+                onClick={() => {
+                  close();
+                  st().openRawEditor(name);
+                }}
+              >
+                Edit as Ink…
+              </button>
+              <button
+                type="button"
+                role="menuitem"
                 className="danger"
                 onClick={() => {
                   const d = st().derived;

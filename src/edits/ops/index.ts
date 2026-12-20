@@ -3,7 +3,7 @@
  * into text patches against the current sources by a pure function.
  */
 import { buildStory, buildSymbolTable, type Story } from '../../semantics';
-import { parse, type DocumentNode, type NodeId } from '../../syntax';
+import { parse, type DocumentNode, type NodeId, type SequenceType } from '../../syntax';
 import { applyPatches, type FileKey, type Sources, type TextPatch } from '../patch';
 import { addCharacter } from './characters';
 import { EditContext, mapOffset } from './context';
@@ -20,6 +20,18 @@ import {
   type NewItem,
 } from './messages';
 import {
+  addBranch,
+  convertToVisit,
+  moveBranch,
+  removeBranch,
+  setBranchCondition,
+  setCondDivertCondition,
+  unwrapCondition,
+  wrapInCondition,
+} from './conditions';
+import { setVariants } from './cycles';
+import { addVar, deleteVar, renameVar, setFactChange, setVarDefault } from './vars';
+import {
   addRejoin,
   addReply,
   clearTarget,
@@ -30,19 +42,36 @@ import {
   type NewReply,
   type ReplyAnchor,
 } from './replies';
-import { createScene, deleteScene, duplicateScene, incomingRefs, renameScene } from './scenes';
+import {
+  createScene,
+  deleteScene,
+  duplicateScene,
+  incomingRefs,
+  renameScene,
+  replaceSceneText,
+} from './scenes';
 import { addTagPatches, removeTagPatches, setTagPatches } from './tags';
 
 export type { CardMove } from './layout';
 export type { ItemAnchor, NewItem } from './messages';
 export type { NewReply, ReplyAnchor } from './replies';
 export { choiceDivert, rejoinPoint, replyInsertionPoint } from './replies';
-export { incomingRefs, isInkName, knotRefs, slugify, takenNames, uniqueName } from './scenes';
+export {
+  incomingRefs,
+  isInkName,
+  knotRefs,
+  sceneText,
+  slugify,
+  takenNames,
+  uniqueName,
+} from './scenes';
 export { CHARACTER_COLORS, nameFromId } from './characters';
 export { EditContext, mapOffset } from './context';
 export { canAddItem, canInsertAt, messageEditText, neighbourItem, plainLineText } from './messages';
 export { insertOptions, replyAnchorOf, type InsertOptions } from './insertOptions';
 export { orderTags } from './tags';
+export { isLiteral, varRefs, type VarRef } from './vars';
+export { SEQUENCE_PREFIX, sequenceVariants } from './cycles';
 
 export type EditOp =
   /**
@@ -81,6 +110,28 @@ export type EditOp =
   | { type: 'addReply'; at: ReplyAnchor; reply: NewReply }
   /** A rejoin point (gather) after the last reply of a block. */
   | { type: 'addRejoin'; after: NodeId }
+  /** Puts sibling items `from`…`to` inside `{condition:` … `}`. */
+  | { type: 'wrapInCondition'; from: NodeId; to: NodeId; condition: string }
+  /** A branch's condition (by the branch's node id). */
+  | { type: 'setBranchCondition'; cstId: NodeId; condition: string }
+  /** The condition of a one-line `{cond: -> x}` (by the line's node id). */
+  | { type: 'setCondDivertCondition'; cstId: NodeId; condition: string }
+  | { type: 'addBranch'; block: NodeId; branch: { condition: string } | { else: true } }
+  | { type: 'removeBranch'; cstId: NodeId }
+  | { type: 'moveBranch'; cstId: NodeId; dir: -1 | 1 }
+  | { type: 'convertToVisit'; block: NodeId }
+  /** Removes the condition, keeping branch `keep`'s lines. */
+  | { type: 'unwrapCondition'; block: NodeId; keep: number }
+  /** Story facts: `value` is an Ink literal (true/false, a number, "text"). */
+  | { type: 'addVar'; name: string; value: string }
+  | { type: 'renameVar'; from: string; to: string }
+  | { type: 'setVarDefault'; name: string; value: string }
+  /** Refused while the fact is read or changed anywhere. */
+  | { type: 'deleteVar'; name: string }
+  /** A cycle/sequence's variants (plain text) and, optionally, its kind. */
+  | { type: 'setVariants'; cstId: NodeId; variants: string[]; seqType?: SequenceType }
+  /** Edits a `~ fact = value` line. */
+  | { type: 'setFactChange'; cstId: NodeId; name?: string; value?: string }
   /**
    * A new scene after `after`. `wire` points that reply or divert at it, and
    * `pos` saves its position (a drop on the canvas); `pin` saves the current
@@ -98,6 +149,8 @@ export type EditOp =
   /** Refused while other scenes go to it, unless `force` (which clears those diverts). */
   | { type: 'deleteScene'; name: string; force?: boolean }
   | { type: 'duplicateScene'; name: string; newName: string }
+  /** The raw Ink editor's Apply: the scene's own lines become `text`. */
+  | { type: 'replaceSceneText'; name: string; text: string }
   /** A stub characters.json entry (TAG002 quick fix). */
   | { type: 'addCharacter'; id: string };
 
@@ -105,6 +158,16 @@ export interface EditResult {
   patches: TextPatch[];
   /** Offset in the new ink source of the item to select afterwards. */
   select?: number;
+  /**
+   * For ops made of several steps: each step's patches, in order. `patches`
+   * is then one combined replacement, so map offsets through these instead.
+   */
+  steps?: TextPatch[][];
+}
+
+/** Maps an offset in the old ink through an edit's result (step by step when it has steps). */
+export function mapThroughResult(offset: number, r: EditResult): number {
+  return r.steps ? r.steps.reduce((o, p) => mapOffset(o, p), offset) : mapOffset(offset, r.patches);
 }
 
 export function computePatches(
@@ -176,6 +239,39 @@ export function computePatches(
     }
     case 'addRejoin':
       return addRejoin(ctx(), op.after);
+    case 'wrapInCondition':
+      return wrapInCondition(ctx(), op.from, op.to, op.condition);
+    case 'setBranchCondition':
+      return setBranchCondition(ctx(), op.cstId, op.condition);
+    case 'setCondDivertCondition':
+      return setCondDivertCondition(ctx(), op.cstId, op.condition);
+    case 'addBranch':
+      return addBranch(ctx(), op.block, op.branch);
+    case 'removeBranch':
+      return removeBranch(ctx(), op.cstId);
+    case 'moveBranch':
+      return moveBranch(ctx(), op.cstId, op.dir);
+    case 'convertToVisit':
+      return convertToVisit(ctx(), op.block);
+    case 'unwrapCondition':
+      return unwrapCondition(ctx(), op.block, op.keep);
+    case 'setVariants':
+      return setVariants(ctx(), op.cstId, op.variants, op.seqType);
+    case 'replaceSceneText':
+      return replaceSceneText(ctx(), op.name, op.text);
+    case 'addVar':
+      return addVar(ctx(), op.name, op.value);
+    case 'renameVar':
+      return renameVar(ctx(), op.from, op.to);
+    case 'setVarDefault':
+      return setVarDefault(ctx(), op.name, op.value);
+    case 'deleteVar':
+      return deleteVar(ctx(), op.name);
+    case 'setFactChange':
+      return setFactChange(ctx(), op.cstId, {
+        ...(op.name !== undefined ? { name: op.name } : {}),
+        ...(op.value !== undefined ? { value: op.value } : {}),
+      });
     case 'renameScene':
       return renameScene(ctx(), op.from, op.to);
     case 'deleteScene': {
@@ -215,6 +311,7 @@ type Step = StepFn | { run: StepFn; optional?: boolean; repeat?: boolean; select
 function compose(start: State, steps: Step[]): EditResult {
   let state = start;
   let select: number | undefined;
+  const done: TextPatch[][] = [];
   for (const raw of steps) {
     const step = typeof raw === 'function' ? { run: raw } : raw;
     for (let round = 0; round < 200; round++) {
@@ -224,6 +321,7 @@ function compose(start: State, steps: Step[]): EditResult {
         break;
       }
       const next = applyPatches(state.sources, r.patches);
+      done.push(r.patches);
       if (select !== undefined) select = mapOffset(select, r.patches);
       if (step.select && r.select !== undefined) select = r.select;
       const cst = next.ink === state.sources.ink ? state.cst : parse(next.ink).cst;
@@ -238,7 +336,7 @@ function compose(start: State, steps: Step[]): EditResult {
   const patches = (['ink', 'characters', 'endings'] as FileKey[]).flatMap((file) =>
     diffPatch(file, start.sources[file], state.sources[file]),
   );
-  return { patches, ...(select !== undefined ? { select } : {}) };
+  return { patches, steps: done, ...(select !== undefined ? { select } : {}) };
 }
 
 /** One patch replacing what differs between `a` and `b` (common prefix and suffix kept). */
@@ -319,6 +417,10 @@ export function describeOp(op: EditOp): string {
           return 'Add conditional go to scene';
         case 'ending':
           return 'Add ending';
+        case 'condition':
+          return 'Add condition';
+        case 'set':
+          return 'Set story fact';
       }
       break;
     case 'deleteItem':
@@ -349,6 +451,35 @@ export function describeOp(op: EditOp): string {
       return 'Add reply';
     case 'addRejoin':
       return 'Add rejoin point';
+    case 'wrapInCondition':
+      return 'Add condition';
+    case 'setBranchCondition':
+    case 'setCondDivertCondition':
+      return 'Edit condition';
+    case 'addBranch':
+      return 'Add branch';
+    case 'removeBranch':
+      return 'Remove branch';
+    case 'moveBranch':
+      return 'Move branch';
+    case 'convertToVisit':
+      return '1st visit / later';
+    case 'unwrapCondition':
+      return 'Remove condition';
+    case 'setVariants':
+      return 'Edit variants';
+    case 'replaceSceneText':
+      return 'Edit scene as Ink';
+    case 'addVar':
+      return 'Add story fact';
+    case 'renameVar':
+      return 'Rename story fact';
+    case 'setVarDefault':
+      return 'Change starting value';
+    case 'deleteVar':
+      return 'Delete story fact';
+    case 'setFactChange':
+      return 'Edit story fact change';
     case 'createScene':
       return 'New scene';
     case 'renameScene':

@@ -310,3 +310,45 @@ describe('quick fixes in fixtures/broken', () => {
     expect(derive(out).problems.filter((p) => p.rule === 'TAG002')).toEqual([]);
   });
 });
+
+describe('replaceSceneText (raw Ink editor)', () => {
+  const T = '-> a\n=== a ===\nHi. # from:sam\n-> b\n\n// about b\n=== b ===\n-> END\n';
+
+  it('replaces only the scene own lines, in the file line endings', () => {
+    const r = run(T, () => ({
+      type: 'replaceSceneText',
+      name: 'a',
+      text: '=== a ===\nHello. # from:sam\n-> END',
+    }));
+    expect(r.ink).toBe(
+      '-> a\n=== a ===\nHello. # from:sam\n-> END\n\n// about b\n=== b ===\n-> END\n',
+    );
+    const crlf = T.replace(/\n/g, '\r\n');
+    expect(
+      run(crlf, () => ({
+        type: 'replaceSceneText',
+        name: 'a',
+        text: '=== a ===\nHello.\n-> END\n',
+      })).ink,
+    ).toBe('-> a\r\n=== a ===\r\nHello.\r\n-> END\r\n\r\n// about b\r\n=== b ===\r\n-> END\r\n');
+  });
+
+  it('applies invalid Ink as it is (problems are reported, saving is not blocked)', () => {
+    const r = run(T, () => ({
+      type: 'replaceSceneText',
+      name: 'a',
+      text: '=== a ===\n{oops\n-> nowhere\n',
+    }));
+    expect(r.ink).toBe('-> a\n=== a ===\n{oops\n-> nowhere\n\n// about b\n=== b ===\n-> END\n');
+  });
+
+  it('does nothing when the text is unchanged', () => {
+    expect(
+      run(T, () => ({
+        type: 'replaceSceneText',
+        name: 'a',
+        text: '=== a ===\nHi. # from:sam\n-> b\n',
+      })).changed,
+    ).toBe(false);
+  });
+});

@@ -25,7 +25,14 @@ export type NewItem =
   /** `{condition: -> target}`; the condition is written as Ink. */
   | { kind: 'condDivert'; condition: string; target: string }
   /** `# ending:<id>` then `-> END`. */
-  | { kind: 'ending'; ending: string };
+  | { kind: 'ending'; ending: string }
+  /**
+   * A condition block holding its first message (inkjs rejects an empty
+   * block): `{condition:` / `    text # from:x` / `}`.
+   */
+  | { kind: 'condition'; condition: string; text: string; from?: string }
+  /** `~ name = value` (a story fact change); `value` is Ink. */
+  | { kind: 'set'; name: string; value: string };
 
 /** Items that leave the scene: nothing may follow them in their container. */
 const LEAVES = new Set<NewItem['kind']>(['divert', 'ending']);
@@ -114,6 +121,21 @@ function newLines(ctx: EditContext, indent: string, item: NewItem): string[] | u
       if (!cond || !isTargetName(item.target)) return undefined;
       return [`${indent}{${cond}: -> ${item.target}}`];
     }
+    case 'condition': {
+      const cond = oneLine(item.condition);
+      const msg = newLine(ctx, indent + ctx.indentUnit, {
+        kind: 'message',
+        text: item.text,
+        ...(item.from ? { from: item.from } : {}),
+      });
+      if (!cond || /[{}]/.test(cond) || msg === undefined) return undefined;
+      return [`${indent}{${cond}:`, msg, `${indent}}`];
+    }
+    case 'set': {
+      const value = oneLine(item.value);
+      if (!/^[A-Za-z_]\w*$/.test(item.name) || !value) return undefined;
+      return [`${indent}~ ${item.name} = ${value}`];
+    }
     case 'ending': {
       const id = item.ending.trim();
       if (!/^[^\s#:]+$/.test(id)) return undefined;
@@ -125,6 +147,8 @@ function newLines(ctx: EditContext, indent: string, item: NewItem): string[] | u
     }
   }
 }
+
+const oneLine = (s: string) => s.replace(/\r\n|\r|\n/g, ' ').trim();
 
 function newLine(
   ctx: EditContext,

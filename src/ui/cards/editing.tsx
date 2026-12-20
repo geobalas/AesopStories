@@ -175,7 +175,16 @@ export function InlineEditor({
 }
 
 /** A new message being typed; it's written when Enter is pressed. */
-export function DraftEditor({ anchor, from }: { anchor: ItemAnchor; from?: string }) {
+export function DraftEditor({
+  anchor,
+  from,
+  condition,
+}: {
+  anchor: ItemAnchor;
+  from?: string;
+  /** Set for the first message of a new condition block. */
+  condition?: string;
+}) {
   const { knot } = useCard();
   const [text, setText] = useState('');
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -192,10 +201,22 @@ export function DraftEditor({ anchor, from }: { anchor: ItemAnchor; from?: strin
     const ok = st.dispatch({
       type: 'addItem',
       at,
-      item: { kind: 'message', text, ...(from ? { from } : {}) },
+      item:
+        condition !== undefined
+          ? { kind: 'condition', condition, text, ...(from ? { from } : {}) }
+          : { kind: 'message', text, ...(from ? { from } : {}) },
     });
-    const sel = useStore.getState().selection;
-    return ok && sel?.cstId !== undefined ? { cstId: sel.cstId, where: 'after' } : undefined;
+    const after = useStore.getState();
+    const sel = after.selection;
+    if (!ok || sel?.cstId === undefined) return undefined;
+    if (condition === undefined) return { cstId: sel.cstId, where: 'after' };
+    // Keep typing inside the new block, after its first message.
+    const block = after.derived?.nodes.get(sel.cstId);
+    const first =
+      block?.kind === 'CondBlock'
+        ? block.branches[0]?.children.find((c) => c.kind === 'ContentLine')
+        : undefined;
+    return first ? { cstId: first.id, where: 'after' } : undefined;
   };
   /** Moves the draft after the message just added. */
   const continueAt = (next: ItemAnchor) => {
@@ -220,6 +241,11 @@ export function DraftEditor({ anchor, from }: { anchor: ItemAnchor; from?: strin
         borderLeftColor: color,
       }}
     >
+      {condition !== undefined ? (
+        <div className="cond-chip" title="A new condition: change it in the inspector afterwards">
+          if {condition}
+        </div>
+      ) : null}
       <div className="sender">{who?.name ?? from ?? 'New message'}</div>
       <textarea
         ref={ref}
@@ -269,6 +295,7 @@ const NO_CHARS: Character[] = [];
 const LINE_MENU: Array<{ choice: MenuChoice; label: string }> = [
   { choice: 'message', label: 'Message' },
   { choice: 'wait', label: 'Wait' },
+  { choice: 'condition', label: 'Condition' },
 ];
 const STATUS_MENU: Array<{ choice: MenuChoice; label: string }> = [
   { choice: 'busy', label: 'Status: busy' },
@@ -296,6 +323,7 @@ export function InsertGap({ anchor }: { anchor: ItemAnchor }) {
   };
   const [open, setOpen] = useState(false);
   const [panel, setPanel] = useState<Panel>('main');
+  const hasFacts = useStore((s) => s.derived?.analysis.story.vars.some((v) => !v.isConst) ?? false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -367,6 +395,20 @@ export function InsertGap({ anchor }: { anchor: ItemAnchor }) {
                     Ending…
                   </button>
                 </>
+              ) : null}
+              {options.lines ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={!hasFacts}
+                  title={hasFacts ? undefined : 'Add a story fact first (Story facts, on the left)'}
+                  onClick={() => {
+                    done();
+                    insertAt(knot, anchor, 'fact');
+                  }}
+                >
+                  Set story fact
+                </button>
               ) : null}
               {options.lines
                 ? STATUS_MENU.map((m) =>

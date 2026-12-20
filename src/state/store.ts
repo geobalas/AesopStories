@@ -9,7 +9,7 @@ import {
   applyPatches,
   computePatches,
   describeOp,
-  mapOffset,
+  mapThroughResult,
   type EditOp,
   type FileKey,
   type ItemAnchor,
@@ -22,7 +22,7 @@ import type { AdapterKind } from '../storage/adapter';
 import type { ExternalChange, SaveStatus } from '../storage/autosave';
 import type { Snapshot } from '../storage/history';
 import type { StoryView } from '../view/cards';
-import { tabsAfter } from './tabs';
+import { remapTabs, tabbedBlocks, tabsAfter } from './tabs';
 import { derive, type Derived } from '../view/derive';
 import { itemAtOffset } from '../view/select';
 
@@ -93,7 +93,8 @@ export interface Selection {
  */
 export type Editing =
   | { mode: 'text'; cstId: number; caret?: 'start' | 'end' | number }
-  | { mode: 'draft'; knot: string; anchor: ItemAnchor; from?: string };
+  /** `condition`: the first message of a new condition block (written with it). */
+  | { mode: 'draft'; knot: string; anchor: ItemAnchor; from?: string; condition?: string };
 
 export interface DispatchOptions {
   /** Consecutive edits with the same key make one undo step (typing in one field). */
@@ -103,6 +104,8 @@ export interface DispatchOptions {
 export interface PanelState {
   problemsOpen: boolean;
   inspectorOpen: boolean;
+  /** The left sidebar (absent in older saved state: open). */
+  sidebarOpen?: boolean;
   filter: Record<Severity, boolean>;
 }
 
@@ -153,6 +156,9 @@ export interface AppState {
   setPanels(patch: Partial<PanelState>): void;
   setEditing(editing: Editing | null): void;
   requestFocus(field: string): void;
+  /** The scene open in the raw Ink editor. */
+  rawEditor: string | null;
+  openRawEditor(scene: string | null): void;
 }
 
 const VIEW_KEY = 'story-graph:view';
@@ -220,6 +226,7 @@ export const useStore = create<AppState>()((set, get) => ({
   selection: null,
   selectionKey: 0,
   editing: null,
+  rawEditor: null,
   focusRequest: null,
   panels: load(PANELS_KEY, DEFAULT_PANELS),
   condTabs: load<Record<string, number>>(TABS_KEY, {}),
@@ -241,6 +248,7 @@ export const useStore = create<AppState>()((set, get) => ({
       selection: null,
       editing: null,
       focus: undefined,
+      rawEditor: null,
     });
     lastMerge = undefined;
   },
@@ -260,6 +268,7 @@ export const useStore = create<AppState>()((set, get) => ({
       selection: null,
       editing: null,
       focus: undefined,
+      rawEditor: null,
     });
     lastMerge = undefined;
   },
@@ -274,11 +283,16 @@ export const useStore = create<AppState>()((set, get) => ({
       options.merge !== undefined && options.merge === lastMerge && undoStack.length > 0;
     lastMerge = options.merge;
     const old = selectionOffset(derived, selection);
-    const offset =
-      result.select ?? (old !== undefined ? mapOffset(old, result.patches) : undefined);
+    const offset = result.select ?? (old !== undefined ? mapThroughResult(old, result) : undefined);
     const sel = reselect(nextDerived, offset);
     const editing = get().editing;
-    const condTabs = tabsAfter(get().condTabs, op);
+    const remapped = remapTabs(
+      get().condTabs,
+      tabbedBlocks(derived.view, derived.nodes, sources.ink),
+      tabbedBlocks(nextDerived.view, nextDerived.nodes, next.ink),
+      result,
+    );
+    const condTabs = tabsAfter(remapped ?? get().condTabs, op) ?? remapped;
     if (condTabs) {
       save(TABS_KEY, condTabs);
       set({ condTabs });
@@ -360,6 +374,9 @@ export const useStore = create<AppState>()((set, get) => ({
   },
   setLayout(layout) {
     set({ layout });
+  },
+  openRawEditor(scene) {
+    set({ rawEditor: scene });
   },
   requestFocus(field) {
     set({ focusRequest: { field, seq: (get().focusRequest?.seq ?? 0) + 1 } });

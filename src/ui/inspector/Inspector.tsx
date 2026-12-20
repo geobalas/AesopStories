@@ -10,7 +10,9 @@ import { defaultSender, editContextOf, findItem } from '../../state/editing';
 import { useStore, type ViewSettings } from '../../state/store';
 import { useProblems } from '../panels/useProblems';
 import { ItemActions } from './actions';
+import { CondDivertForm, CondForm, FactChangeForm } from './condForms';
 import { DivertForm, ReplyForm, SceneForm } from './flowForms';
+import { Variants } from './Variants';
 import { ContactSelect, DurationField, TextField } from './fields';
 import { run, selectedItem, setNamedTag } from './model';
 import { TagList } from './TagList';
@@ -151,6 +153,7 @@ function MessageForm({ item }: { item: MessageItem }) {
         onChange={(id) => run((it) => ({ type: 'setSender', cstId: it.cstId, contact: id }))}
       />
       <MessageText item={item} />
+      <Variants item={item} />
       <DurationField
         label="Wait before"
         value={tag('delay')?.args[0] ?? ''}
@@ -339,6 +342,9 @@ export function Inspector() {
   else if (item?.t === 'tagline') body = <TagLineForm item={item} knot={selection.knot} />;
   else if (item?.t === 'choice') body = <ReplyForm item={item} knot={selection.knot} />;
   else if (item?.t === 'divert') body = <DivertForm item={item} />;
+  else if (item?.t === 'cond' && item.inline) body = <CondDivertForm item={item} />;
+  else if (item?.t === 'cond') body = <CondForm item={item} knot={selection.knot} />;
+  else if (item?.t === 'set') body = <FactChangeForm item={item} />;
   else if (item) body = <OtherForm item={item} />;
   else body = <SceneForm knot={selection.knot} />;
   return (

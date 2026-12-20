@@ -186,3 +186,18 @@ describe('session', () => {
     expect(st().sources!.characters).toBe('[]\n');
   });
 });
+
+describe('raw Ink editor', () => {
+  it('applying invalid Ink still saves, and reports SYN and compiler problems', async () => {
+    await session.openMemory('two');
+    const text = '=== anna_relief ===\n{broken\nGood. # from:anna\n-> nowhere\n';
+    expect(st().dispatch({ type: 'replaceSceneText', name: 'anna_relief', text })).toBe(true);
+    await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY + 100);
+    expect(disk.read('two', 'story.ink')).toContain(text);
+    const ids = st().derived!.problems.map((p) => p.id.split('@')[0]);
+    expect(ids).toContain('SYN001');
+    expect(ids).toContain('FLOW001');
+    const { compileInk } = await import('../../src/compiler/compile');
+    expect(compileInk(st().sources!.ink).messages.some((m) => m.severity === 'error')).toBe(true);
+  });
+});

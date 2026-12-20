@@ -12,6 +12,7 @@ import {
   EditContext,
   knotRefs,
   plainLineText,
+  sceneText,
   type EditOp,
   type Sources,
   type TextPatch,
@@ -202,3 +203,116 @@ describe.each(['anna', 'two-characters'])('reply and scene op properties on %s',
     expect(applied).toBe(knots.length * 4);
   }, 120_000);
 });
+
+describe.each(['anna', 'two-characters'])(
+  'condition, story fact and cycle op properties on %s',
+  (name) => {
+    const src = readFileSync(`fixtures/${name}/story.ink`, 'utf8');
+    const sources: Sources = { ink: src, characters: '', endings: '' };
+    const { cst } = parse(src);
+    const { story, symbols } = analyse(cst, src);
+    const blocks: CstNode[] = [];
+    const seqs: CstNode[] = [];
+    walk(cst, (n) => {
+      if (n.kind === 'CondBlock') blocks.push(n);
+      if (n.kind === 'Sequence') seqs.push(n);
+    });
+    const items = story.knots.flatMap((k) => messages(k.body));
+
+    const check = (op: EditOp, where: string) => {
+      const { patches } = computePatches(sources, cst, story, op);
+      if (patches.length === 0) return false;
+      const out = applyPatches(sources, patches).ink;
+      expect(outsideUnchanged(src, out, patches), where).toBe(true);
+      expect(print(parse(out).cst), where).toBe(out);
+      const errors = compileInk(out).messages.filter((x) => x.severity === 'error');
+      expect(
+        errors.map((e) => e.raw),
+        where,
+      ).toEqual([]);
+      return true;
+    };
+
+    it(`condition-block ops (${blocks.length} blocks)`, () => {
+      let applied = 0;
+      for (const b of blocks) {
+        if (b.kind !== 'CondBlock') continue;
+        const ops: EditOp[] = [
+          { type: 'addBranch', block: b.id, branch: { condition: 'true' } },
+          { type: 'addBranch', block: b.id, branch: { else: true } },
+          { type: 'convertToVisit', block: b.id },
+          { type: 'unwrapCondition', block: b.id, keep: 0 },
+          ...b.branches.flatMap((br): EditOp[] => [
+            { type: 'setBranchCondition', cstId: br.id, condition: 'not false' },
+            { type: 'removeBranch', cstId: br.id },
+            { type: 'moveBranch', cstId: br.id, dir: -1 },
+            { type: 'moveBranch', cstId: br.id, dir: 1 },
+          ]),
+        ];
+        for (const op of ops) if (check(op, `${op.type} on block at ${b.span.start}`)) applied++;
+      }
+      expect(applied).toBeGreaterThan(blocks.length * 3);
+    }, 60_000);
+
+    it('wrapping items in a condition and adding condition / fact items', () => {
+      let applied = 0;
+      const firstVar = [...symbols.vars.keys()][0] ?? 'x';
+      for (const m of items.filter((_, i) => i % 3 === 0)) {
+        const ops: EditOp[] = [
+          { type: 'wrapInCondition', from: m.cstId, to: m.cstId, condition: 'true' },
+          {
+            type: 'addItem',
+            at: { cstId: m.cstId, where: 'after' },
+            item: { kind: 'condition', condition: 'true', text: 'Maybe.', from: 'x' },
+          },
+          {
+            type: 'addItem',
+            at: { cstId: m.cstId, where: 'after' },
+            item: { kind: 'set', name: firstVar, value: 'true' },
+          },
+        ];
+        for (const op of ops) if (check(op, `${op.type} at ${m.cstId}`)) applied++;
+      }
+      expect(applied).toBeGreaterThan(5);
+    }, 60_000);
+
+    it('story fact ops on every fact', () => {
+      for (const v of symbols.vars.keys()) {
+        expect(check({ type: 'renameVar', from: v, to: `${v}_renamed` }, `rename ${v}`)).toBe(true);
+        check({ type: 'setVarDefault', name: v, value: '0' }, `default ${v}`);
+      }
+      check({ type: 'addVar', name: 'brand_new_fact', value: 'false' }, 'addVar');
+    }, 60_000);
+
+    it('variant edits on every plain sequence', () => {
+      for (const s of seqs) {
+        check({ type: 'setVariants', cstId: s.id, variants: ['One: a|b', 'Two'] }, `seq ${s.id}`);
+        check(
+          { type: 'setVariants', cstId: s.id, variants: ['x'], seqType: 'once' },
+          `seq ${s.id}`,
+        );
+      }
+    }, 60_000);
+
+    it('replacing each scene with its own text changes nothing; with other text, only it', () => {
+      for (const k of story.knots) {
+        const ctx = new EditContext(src, cst, story);
+        expect(
+          computePatches(sources, cst, story, {
+            type: 'replaceSceneText',
+            name: k.name,
+            text: sceneText(ctx, k.name)!,
+          }).patches,
+        ).toEqual([]);
+        check(
+          {
+            type: 'replaceSceneText',
+            name: k.name,
+            text: `=== ${k.name} ===\nReplaced. # from:x\n-> END\n`,
+          },
+          `replace ${k.name}`,
+        );
+      }
+    }, 60_000);
+  },
+);

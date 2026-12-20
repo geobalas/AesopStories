@@ -239,8 +239,10 @@ function Fork({ item }: { item: ForkView }) {
 }
 
 function Cond({ item }: { item: CondView }) {
+  const { knot } = useCard();
   const selected = useStore((s) => s.condTabs[item.tabKey] ?? 0);
   const setTab = useStore((s) => s.setCondTab);
+  const select = useStore((s) => s.select);
   const index = Math.min(selected, item.tabs.length - 1);
   const tab = item.tabs[index];
   return (
@@ -257,6 +259,7 @@ function Cond({ item }: { item: CondView }) {
             onClick={(e) => {
               e.stopPropagation();
               setTab(item.tabKey, i);
+              select({ knot, cstId: item.cstId });
             }}
           >
             {t.label}
@@ -371,6 +374,7 @@ export function ItemList({ items, top }: { items: ItemView[]; top?: boolean }) {
         key="draft"
         anchor={draft.anchor}
         {...(draft.from ? { from: draft.from } : {})}
+        {...(draft.condition !== undefined ? { condition: draft.condition } : {})}
       />
     ) : null;
   const out: ReactNode[] = [];

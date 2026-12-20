@@ -8,6 +8,7 @@ import type { ChoiceItem, DivertItem, DivertTarget, Item } from '../../semantics
 import { defaultSender, editContextOf } from '../../state/editing';
 import { useStore } from '../../state/store';
 import { ItemActions } from './actions';
+import { ConditionBuilder } from './ConditionBuilder';
 import { CommitField, TextField } from './fields';
 import { runSelected } from './model';
 
@@ -131,19 +132,17 @@ export function ReplyForm({ item, knot }: { item: ChoiceItem; knot: string }) {
         />
         Disappears after use
       </label>
-      <TextField
-        label="Shown only if"
-        value={item.condition?.text ?? ''}
-        placeholder="Always shown"
-        testId="reply-condition"
-        hint={(v) =>
-          /[{}]/.test(v) ? 'Write the condition without { }, like weapon == "knife".' : undefined
-        }
-        onCommit={(v, m) =>
-          !/[{}]/.test(v) &&
-          runSelected((id) => ({ type: 'setReplyCondition', cstId: id, condition: v }), m)
-        }
-      />
+      <div className="field">
+        <label>Shown only if</label>
+        <ConditionBuilder
+          value={item.condition?.text ?? ''}
+          allowEmpty
+          testId="reply-condition"
+          onCommit={(v) =>
+            runSelected((id) => ({ type: 'setReplyCondition', cstId: id, condition: v }))
+          }
+        />
+      </div>
       <ScenePicker
         label="Goes to"
         value={targetValue(target)}
@@ -275,6 +274,14 @@ export function SceneForm({ knot }: { knot: string }) {
           }
         >
           Duplicate
+        </button>
+        <button
+          type="button"
+          className="btn small"
+          data-testid="scene-edit-ink"
+          onClick={() => useStore.getState().openRawEditor(knot)}
+        >
+          Edit as Ink
         </button>
         <button
           type="button"

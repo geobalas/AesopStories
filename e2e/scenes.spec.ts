@@ -173,8 +173,9 @@ test('reply inspector: label, once, condition and target', async ({ page }) => {
   await page.getByTestId('reply-label').fill('Stay put.');
   await page.getByTestId('reply-label').press('Tab');
   await page.getByTestId('reply-once').check();
-  await page.getByTestId('reply-condition').fill('weapon != "none"');
-  await page.getByTestId('reply-condition').press('Tab');
+  await page.getByTestId('reply-condition').getByRole('button', { name: 'Advanced' }).click();
+  await page.getByTestId('reply-condition-raw').fill('weapon != "none"');
+  await page.getByTestId('reply-condition-raw').press('Tab');
   await page.getByTestId('reply-target').selectOption('b_escape');
   await expect.poll(() => ink(page)).toContain('\n* {weapon != "none"} [Stay put.] -> b_escape\n');
 });

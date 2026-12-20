@@ -13,6 +13,8 @@ import { StartScreen } from '../start';
 import { Banners, Toast } from './Banners';
 import { memoryReady, session } from './sessionInstance';
 import { TopBar } from './TopBar';
+import { Sidebar } from '../panels/Sidebar';
+import { RawInkEditor } from '../raw/RawInkEditor';
 import { Inspector } from '../inspector';
 import { useCompiler } from './useCompiler';
 import { useSessionEvents } from './useSessionEvents';
@@ -26,6 +28,7 @@ function Editor() {
       <TopBar problems={problems} />
       <Banners />
       <div className="workspace">
+        <Sidebar />
         <div className="main-column">
           <Canvas />
           <ProblemsPanel problems={problems} />
@@ -34,6 +37,7 @@ function Editor() {
         <VersionsPanel />
       </div>
       <CompareDialog />
+      <RawInkEditor />
     </ProblemsByKnotContext.Provider>
   );
 }

@@ -312,3 +312,23 @@ export function knotAt(ctx: EditContext, offset: number): string | undefined {
 }
 
 export type { NodeId };
+
+/** The text the raw Ink editor shows for a scene: its own lines (header included). */
+export function sceneText(ctx: EditContext, name: string): string | undefined {
+  const k = knotNode(ctx, name);
+  return k ? ctx.src.slice(k.span.start, ctx.ownEnd(k)) : undefined;
+}
+
+/**
+ * Replaces a scene's own lines with `text` from the raw Ink editor, in the
+ * file's line endings and ending with one. References elsewhere are not updated.
+ */
+export function replaceSceneText(ctx: EditContext, name: string, text: string): OpResult {
+  const k = knotNode(ctx, name);
+  if (!k) return NONE;
+  let t = text.replace(/\r\n|\r|\n/g, ctx.eol);
+  if (t !== '' && !t.endsWith(ctx.eol)) t += ctx.eol;
+  const end = ctx.ownEnd(k);
+  if (ctx.src.slice(k.span.start, end) === t) return NONE;
+  return { patches: [{ file: 'ink', start: k.span.start, end, text: t }], select: k.span.start };
+}

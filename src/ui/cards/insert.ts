@@ -3,7 +3,9 @@
  * dispatch EditOps.
  */
 import { replyAnchorOf, type ItemAnchor } from '../../edits';
+import { factType } from '../../semantics';
 import { defaultSender, editContextOf, findItem } from '../../state/editing';
+import { defaultCondition } from '../inspector/model';
 import { useStore } from '../../state/store';
 
 /** Whether a draft for this list goes at `anchor` (compared by value). */
@@ -14,7 +16,8 @@ export function sameAnchor(a: ItemAnchor, b: ItemAnchor): boolean {
   return false;
 }
 
-export type MenuChoice = 'message' | 'wait' | 'busy' | 'free' | 'unlock' | 'kill';
+export type MenuChoice =
+  'message' | 'wait' | 'busy' | 'free' | 'unlock' | 'kill' | 'condition' | 'fact';
 
 /** Runs an insert-menu choice at `anchor`. */
 export function insertAt(knot: string, anchor: ItemAnchor, choice: MenuChoice) {
@@ -23,8 +26,29 @@ export function insertAt(knot: string, anchor: ItemAnchor, choice: MenuChoice) {
   if (!d) return;
   const near = 'cstId' in anchor ? anchor.cstId : undefined;
   const from = defaultSender(d, knot, near);
-  if (choice === 'message') {
-    st.setEditing({ mode: 'draft', knot, anchor, ...(from ? { from } : {}) });
+  if (choice === 'message' || choice === 'condition') {
+    const condition = choice === 'condition' ? defaultCondition(d.analysis.story, knot) : undefined;
+    st.setEditing({
+      mode: 'draft',
+      knot,
+      anchor,
+      ...(from ? { from } : {}),
+      ...(condition !== undefined ? { condition } : {}),
+    });
+    return;
+  }
+  if (choice === 'fact') {
+    const fact = d.analysis.story.vars.find((v) => !v.isConst);
+    if (!fact) return;
+    if (
+      st.dispatch({
+        type: 'addItem',
+        at: anchor,
+        item: { kind: 'set', name: fact.name, value: changedValue(fact.value) },
+      })
+    ) {
+      st.setPanels({ inspectorOpen: true });
+    }
     return;
   }
   if (choice === 'wait') {
@@ -75,4 +99,17 @@ export function addRejoinAt(knot: string, after: number) {
     anchor: { cstId: gather, where: 'after' },
     ...(from ? { from } : {}),
   });
+}
+
+/** A first value for a new "set story fact": the opposite / next / same as its start. */
+export function changedValue(start: string): string {
+  const v = start.trim();
+  switch (factType(v)) {
+    case 'bool':
+      return v === 'true' ? 'false' : 'true';
+    case 'number':
+      return String(Number(v) + 1);
+    default:
+      return v;
+  }
 }
