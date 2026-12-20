@@ -143,6 +143,7 @@ function CollapsedBody({ item }: { item: ReplyView }) {
 }
 
 function Reply({ item }: { item: ReplyView }) {
+  const hasBody = item.body.length > 0;
   const compact = useStore((s) => s.viewSettings.compact);
   const expanded = useStore((s) => {
     if (!compact) return true;
@@ -173,16 +174,16 @@ function Reply({ item }: { item: ReplyView }) {
             1×
           </span>
         ) : null}
-        {item.target ? (
+        {item.target && !hasBody ? (
           <div className="reply-target">
             <Target target={item.target} inReply />
           </div>
         ) : null}
         <Chips chips={item.chips} />
-        <SourceHandle id={item.handle} />
+        {hasBody ? null : <SourceHandle id={item.handle} />}
       </div>
       <ReplyDraft item={item} />
-      {item.body.length > 0 ? (
+      {hasBody ? (
         expanded ? (
           <div className="reply-body">
             <ItemList items={item.body} />
@@ -190,6 +191,13 @@ function Reply({ item }: { item: ReplyView }) {
         ) : (
           <CollapsedBody item={item} />
         )
+      ) : null}
+      {hasBody ? (
+        // The reply's messages come first; where it goes next is drawn after them.
+        <div className="reply-end" data-testid="reply-end">
+          {item.target ? <Target target={item.target} /> : null}
+          <SourceHandle id={item.handle} />
+        </div>
       ) : null}
     </div>
   );
@@ -345,8 +353,9 @@ function Item({ item }: { item: ItemView }) {
 
 const firstSrc = (row: ItemView | undefined): number | undefined =>
   row?.srcs?.[0] ?? (row?.kind === 'fork' ? row.replies[0]?.srcs?.[0] : undefined);
+/** The last model item a row shows; for a fork, its rejoin point (drawn last). */
 const lastSrc = (row: ItemView): number | undefined =>
-  row.srcs?.at(-1) ?? (row.kind === 'fork' ? row.replies.at(-1)?.srcs?.at(-1) : undefined);
+  row.kind === 'fork' ? row.rejoinId : row.srcs?.at(-1);
 
 /**
  * Rows with "+" gaps between groups of rows (a message and its wait rows are

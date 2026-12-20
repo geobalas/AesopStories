@@ -20,6 +20,7 @@ import {
   type NewItem,
 } from './messages';
 import {
+  addRejoin,
   addReply,
   clearTarget,
   setReplyCondition,
@@ -35,7 +36,7 @@ import { addTagPatches, removeTagPatches, setTagPatches } from './tags';
 export type { CardMove } from './layout';
 export type { ItemAnchor, NewItem } from './messages';
 export type { NewReply, ReplyAnchor } from './replies';
-export { choiceDivert, replyInsertionPoint } from './replies';
+export { choiceDivert, rejoinPoint, replyInsertionPoint } from './replies';
 export { incomingRefs, isInkName, knotRefs, slugify, takenNames, uniqueName } from './scenes';
 export { CHARACTER_COLORS, nameFromId } from './characters';
 export { EditContext, mapOffset } from './context';
@@ -78,6 +79,8 @@ export type EditOp =
   | { type: 'setTarget'; cstId: NodeId; target: string }
   | { type: 'clearTarget'; cstId: NodeId }
   | { type: 'addReply'; at: ReplyAnchor; reply: NewReply }
+  /** A rejoin point (gather) after the last reply of a block. */
+  | { type: 'addRejoin'; after: NodeId }
   /**
    * A new scene after `after`. `wire` points that reply or divert at it, and
    * `pos` saves its position (a drop on the canvas); `pin` saves the current
@@ -171,6 +174,8 @@ export function computePatches(
       }
       return compose(first, steps);
     }
+    case 'addRejoin':
+      return addRejoin(ctx(), op.after);
     case 'renameScene':
       return renameScene(ctx(), op.from, op.to);
     case 'deleteScene': {
@@ -342,6 +347,8 @@ export function describeOp(op: EditOp): string {
       return 'Remove link';
     case 'addReply':
       return 'Add reply';
+    case 'addRejoin':
+      return 'Add rejoin point';
     case 'createScene':
       return 'New scene';
     case 'renameScene':

@@ -72,6 +72,8 @@ export interface ForkView extends Base {
   replies: ReplyView[];
   layout: 'columns' | 'stacked';
   rejoinLabel?: string;
+  /** The rejoin point (gather) drawn as the fork's rejoin line. */
+  rejoinId: number;
 }
 export interface CondTabView {
   label: string;
@@ -443,6 +445,7 @@ class CardBuilder {
               // Side-by-side only at the top of a card; nested forks would be too narrow.
               layout: run.length <= 3 && owner === undefined ? 'columns' : 'stacked',
               rejoinLabel: gather.labelName,
+              rejoinId: gather.cstId,
             });
             i = j; // the gather is drawn as the fork's rejoin line
           } else {

@@ -8,7 +8,7 @@ import { defaultSender, editContextOf, findItem } from '../../state/editing';
 import type { Character } from '../../format/files';
 import { useStore } from '../../state/store';
 import { useCard } from './CardContext';
-import { addReplyAt, insertAt, type MenuChoice } from './insert';
+import { addRejoinAt, addReplyAt, insertAt, type MenuChoice } from './insert';
 
 let editSeq = 0;
 
@@ -286,9 +286,14 @@ export function InsertGap({ anchor }: { anchor: ItemAnchor }) {
   const bits = useStore((s) => {
     if (!s.derived) return 0;
     const o = insertOptions(editContextOf(s.derived), anchor);
-    return (o.lines ? 1 : 0) | (o.reply ? 2 : 0) | (o.leave ? 4 : 0);
+    return (o.lines ? 1 : 0) | (o.reply ? 2 : 0) | (o.leave ? 4 : 0) | (o.rejoin ? 8 : 0);
   });
-  const options = { lines: (bits & 1) > 0, reply: (bits & 2) > 0, leave: (bits & 4) > 0 };
+  const options = {
+    lines: (bits & 1) > 0,
+    reply: (bits & 2) > 0,
+    leave: (bits & 4) > 0,
+    rejoin: (bits & 8) > 0,
+  };
   const [open, setOpen] = useState(false);
   const [panel, setPanel] = useState<Panel>('main');
   const ref = useRef<HTMLDivElement>(null);
@@ -350,6 +355,9 @@ export function InsertGap({ anchor }: { anchor: ItemAnchor }) {
                   )
                 : null}
               {options.reply ? item('reply', 'Reply', () => addReplyAt(anchor)) : null}
+              {options.rejoin && 'cstId' in anchor
+                ? item('rejoin', 'Rejoin point', () => addRejoinAt(knot, anchor.cstId))
+                : null}
               {options.leave ? (
                 <>
                   <button type="button" role="menuitem" onClick={() => setPanel('scenes')}>

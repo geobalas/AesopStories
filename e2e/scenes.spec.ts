@@ -205,3 +205,59 @@ test('card menu: duplicate, then delete a scene that others go to', async ({ pag
   await expect.poll(() => ink(page)).not.toContain('=== roof_down ===');
   expect(await ink(page)).not.toMatch(/-> roof_down\b/);
 });
+
+test('replies that rejoin: "+" after the last reply adds a rejoin point and a message', async ({
+  page,
+}) => {
+  await openFixture(page, 'two-characters');
+  await page.evaluate(() => {
+    const st = (
+      window as unknown as {
+        __storyGraph: { store: { getState(): { dispatch(op: object): boolean } } };
+      }
+    ).__storyGraph.store.getState();
+    st.dispatch({ type: 'createScene', name: 'pc', after: 'start' });
+  });
+  await focusCard(page, 'pc');
+  const card = page.locator('[data-scene="pc"]');
+  // Two replies: the first takes over the scene's -> END, the second continues.
+  await card.getByTestId('insert-plus').first().click({ force: true });
+  await page.getByRole('menuitem', { name: 'Reply', exact: true }).click();
+  await page.getByTestId('reply-label').fill('Yes');
+  await page.getByTestId('reply-label').press('Enter');
+  await card.locator('[data-testid=reply]').click();
+  await page.keyboard.press('r');
+  await expect(page.getByTestId('reply-label')).toBeFocused();
+  await page.keyboard.type('No');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => ink(page)).toContain('=== pc ===\n* [Yes] -> END\n* [No]\n');
+
+  await card.getByTestId('insert-plus').last().click({ force: true });
+  await page.getByRole('menuitem', { name: 'Rejoin point' }).click();
+  await page.keyboard.type('Okay, listen.');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Escape');
+  await expect
+    .poll(() => ink(page))
+    .toContain('=== pc ===\n* [Yes] -> END\n* [No]\n-\nOkay, listen. # from:anna\n-> END\n');
+});
+
+test('a reply with messages is dragged from the end of its messages', async ({ page }) => {
+  await openFixture(page, 'two-characters');
+  await focusCard(page, 'start');
+  const reply = page
+    .locator('[data-scene="start"] .reply-wrap')
+    .filter({ hasText: "Sure, I'll message him." });
+  // The bubble has no handle; the row after the messages has it.
+  await expect(reply.locator('[data-testid=reply] .react-flow__handle')).toHaveCount(0);
+  const end = reply.getByTestId('reply-end');
+  await expect(end.locator('.react-flow__handle')).toHaveCount(1);
+  await dragHandle(page, end, await emptyPoint(page));
+  await page.getByTestId('new-scene').locator('input').fill('Call Marek');
+  await page.getByTestId('new-scene').locator('input').press('Enter');
+  await expect
+    .poll(() => ink(page))
+    .toContain(
+      "* [Sure, I'll message him.]\n    Thanks. He's a bit intense. # from:anna\n    ~ told_marek = true\n    -> call_marek\n",
+    );
+});

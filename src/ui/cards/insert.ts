@@ -57,3 +57,22 @@ export function addReplyAt(anchor: ItemAnchor) {
     st.requestFocus('reply-label');
   }
 }
+
+/**
+ * Adds a rejoin point after the last reply `after`, then opens a message
+ * draft below it: what every reply above leads to.
+ */
+export function addRejoinAt(knot: string, after: number) {
+  const st = useStore.getState();
+  if (!st.dispatch({ type: 'addRejoin', after })) return;
+  const s = useStore.getState();
+  const gather = s.selection?.cstId;
+  if (!s.derived || gather === undefined) return;
+  const from = defaultSender(s.derived, knot, gather);
+  s.setEditing({
+    mode: 'draft',
+    knot,
+    anchor: { cstId: gather, where: 'after' },
+    ...(from ? { from } : {}),
+  });
+}

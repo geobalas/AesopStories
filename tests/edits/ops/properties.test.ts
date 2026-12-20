@@ -178,6 +178,7 @@ describe.each(['anna', 'two-characters'])('reply and scene op properties on %s',
         },
         { type: 'moveItem', cstId: c.cstId, dir: -1 },
         { type: 'moveItem', cstId: c.cstId, dir: 1 },
+        { type: 'addRejoin', after: c.cstId },
         ...(c.labelName ? [] : [{ type: 'deleteItem', cstId: c.cstId } as EditOp]),
       ];
       for (const op of ops) if (check(op, `${op.type} on reply "${c.label}"`)) applied++;

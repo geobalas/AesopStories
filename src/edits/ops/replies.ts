@@ -367,3 +367,32 @@ export function addReply(ctx: EditContext, anchor: ReplyAnchor, reply: NewReply)
   const { patch, first } = ctx.insertLines(point.at, [line]);
   return { patches: [patch], select: first + point.indent.length };
 }
+
+/**
+ * Where a rejoin point (gather) goes after reply `cstId`: only after the last
+ * reply of its block, so every reply above can continue there. At scene level
+ * it is followed by `-> END` (like a new scene), so the scene still ends.
+ */
+export function rejoinPoint(
+  ctx: EditContext,
+  cstId: NodeId,
+): { at: number; lines: string[]; indent: string } | undefined {
+  const n = ctx.node(cstId);
+  if (!n || n.kind !== 'Choice') return undefined;
+  const container = ctx.parent(n.id);
+  if (!container) return undefined;
+  const items = ctx.items(container);
+  if (items[items.indexOf(n) + 1] !== undefined) return undefined;
+  const indent = ctx.indent(n);
+  const markers = ctx.text(n.head.markers).trimEnd().replace(/[*+]/g, '-');
+  const lines = [indent + markers];
+  if (container.kind === 'Knot' || container.kind === 'Stitch') lines.push(indent + '-> END');
+  return { at: ctx.ownEnd(n), lines, indent };
+}
+
+export function addRejoin(ctx: EditContext, cstId: NodeId): OpResult {
+  const point = rejoinPoint(ctx, cstId);
+  if (!point) return NONE;
+  const { patch, first } = ctx.insertLines(point.at, point.lines);
+  return { patches: [patch], select: first + point.indent.length };
+}

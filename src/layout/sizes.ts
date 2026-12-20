@@ -29,6 +29,8 @@ export const COMPACT_BUBBLE_PAD_Y = 3;
 export const COMPACT_ITEM_GAP = 3;
 export const COLLAPSED_BODY = 16;
 export const COMPACT_REJOIN = 10;
+/** The row after a reply's messages when it has no target (just the drag handle). */
+export const REPLY_END = 10;
 
 export interface SizeOptions {
   compact?: boolean;
@@ -83,7 +85,10 @@ function replyHeight(r: ReplyView, width: number, o: SizeOptions): number {
   if (r.condition) h += 20;
   if (r.target) h += 18;
   h += chipsHeight(r.chips.length);
-  if (r.body.length > 0) h += o.compact ? COLLAPSED_BODY : 8 + itemsHeight(r.body, width - 16, o);
+  if (r.body.length > 0) {
+    h += o.compact ? COLLAPSED_BODY : 8 + itemsHeight(r.body, width - 16, o);
+    if (!r.target) h += REPLY_END; // the empty row that carries the handle
+  }
   return h;
 }
 

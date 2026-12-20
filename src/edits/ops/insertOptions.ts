@@ -3,7 +3,7 @@
  */
 import type { EditContext } from './context';
 import { canAddItem, canInsertAt, type ItemAnchor } from './messages';
-import { replyInsertionPoint, type ReplyAnchor } from './replies';
+import { rejoinPoint, replyInsertionPoint, type ReplyAnchor } from './replies';
 
 /** A reply anchor for an item anchor (replies have no "start of container"). */
 export function replyAnchorOf(ctx: EditContext, anchor: ItemAnchor): ReplyAnchor | undefined {
@@ -22,6 +22,8 @@ export interface InsertOptions {
   reply: boolean;
   /** "Go to scene" and "Ending" (nothing may follow them). */
   leave: boolean;
+  /** A rejoin point after the last reply of a block. */
+  rejoin: boolean;
 }
 
 /** What the insert menu can offer at `anchor`. */
@@ -31,5 +33,7 @@ export function insertOptions(ctx: EditContext, anchor: ItemAnchor): InsertOptio
     lines: canInsertAt(ctx, anchor),
     reply: ra !== undefined && replyInsertionPoint(ctx, ra) !== undefined,
     leave: canAddItem(ctx, anchor, { kind: 'divert', target: 'END' }),
+    rejoin:
+      'cstId' in anchor && anchor.where === 'after' && rejoinPoint(ctx, anchor.cstId) !== undefined,
   };
 }

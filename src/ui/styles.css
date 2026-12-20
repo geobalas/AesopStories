@@ -1452,3 +1452,27 @@ button {
 .confirm p {
   margin: 0 0 6px;
 }
+
+/* Where a reply with messages goes next: after those messages. */
+.reply-end {
+  position: relative;
+  align-self: stretch;
+  min-height: 10px;
+  padding-left: 10px;
+  border-left: 2px dashed var(--border);
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--muted);
+  text-align: right;
+  white-space: nowrap;
+  overflow: visible;
+}
+.reply-end .target {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  color: var(--text);
+}
+.reply-end .react-flow__handle.item-handle {
+  top: auto;
+  bottom: 1px;
+  transform: none;
+}

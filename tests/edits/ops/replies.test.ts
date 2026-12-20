@@ -295,6 +295,32 @@ describe('addReply before a final divert', () => {
   });
 });
 
+describe('addRejoin', () => {
+  it('adds a rejoin point and -> END after the last reply of a scene', () => {
+    const s =
+      '=== a ===\nHi. # from:sam\n* [x]\n    X. # from:sam\n* [y]\n\n// next\n=== b ===\n-> END\n';
+    const r = run(s, (f) => ({ type: 'addRejoin', after: f.item('* [y]') }));
+    expect(r.ink).toBe(
+      '=== a ===\nHi. # from:sam\n* [x]\n    X. # from:sam\n* [y]\n-\n-> END\n\n// next\n=== b ===\n-> END\n',
+    );
+    expect(r.selectedLine).toBe('-');
+  });
+
+  it('inside a reply: matches the depth and indentation, no -> END', () => {
+    const s =
+      '=== a ===\n* [p]\n    * * [x]\n        X. # from:sam\n    * * [y]\n- Done. # from:sam\n-> END\n';
+    expect(run(s, (f) => ({ type: 'addRejoin', after: f.item('* * [y]') })).ink).toBe(
+      s.replace('    * * [y]\n', '    * * [y]\n    - -\n'),
+    );
+  });
+
+  it('refuses anywhere but after the last reply of a block', () => {
+    for (const text of ['* [Go]', 'Hi.']) {
+      expect(run(R, (f) => ({ type: 'addRejoin', after: f.item(text) })).changed).toBe(false);
+    }
+  });
+});
+
 describe('replies with add, delete and move', () => {
   it('adding a message to a reply that jumps moves the jump below it', () => {
     expectAllStyles(

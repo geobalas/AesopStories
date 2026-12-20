@@ -27,6 +27,7 @@ describe('insertOptions', () => {
       lines: true,
       reply: false,
       leave: false,
+      rejoin: false,
     });
   });
 
@@ -35,6 +36,7 @@ describe('insertOptions', () => {
       lines: false,
       reply: true,
       leave: false,
+      rejoin: false,
     });
   });
 
@@ -43,6 +45,7 @@ describe('insertOptions', () => {
       lines: true,
       reply: true,
       leave: true,
+      rejoin: false,
     });
   });
 
@@ -51,6 +54,7 @@ describe('insertOptions', () => {
       lines: false,
       reply: false,
       leave: false,
+      rejoin: false,
     });
   });
 
@@ -60,6 +64,14 @@ describe('insertOptions', () => {
       lines: true,
       reply: true,
       leave: false,
+      rejoin: false,
     });
+  });
+
+  it('offers a rejoin point after the last reply of a block only', () => {
+    const s = '=== a ===\nHi. # from:sam\n* [x]\n* [y]\n';
+    expect(options(s, (f) => ({ cstId: f.item('* [y]'), where: 'after' })).rejoin).toBe(true);
+    expect(options(s, (f) => ({ cstId: f.item('* [x]'), where: 'after' })).rejoin).toBe(false);
+    expect(options(s, (f) => ({ cstId: f.item('Hi.'), where: 'after' })).rejoin).toBe(false);
   });
 });
