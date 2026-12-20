@@ -14,6 +14,7 @@ import type {
   MessageItem,
   Tag,
 } from '../semantics';
+import { factChangeOf } from '../semantics';
 
 export const UNASSIGNED_LANE = '__unassigned';
 export const UNKNOWN_COLOR = '#8A8F98';
@@ -460,8 +461,12 @@ class CardBuilder {
           prevSender.v = undefined;
           break;
         case 'set': {
-          const rhs = it.op === '=' ? `→ ${it.expr}` : `${it.op}${it.expr ? ` ${it.expr}` : ''}`;
-          out.push({ key: `s${it.cstId}`, kind: 'fact', text: `set ${it.varName} ${rhs}` });
+          const { mode, value } = factChangeOf(it.op, it.expr);
+          const text =
+            mode === 'set'
+              ? `set ${it.varName} → ${value}`
+              : `${mode === 'add' ? 'increase' : 'decrease'} ${it.varName} by ${value}`;
+          out.push({ key: `s${it.cstId}`, kind: 'fact', text });
           break;
         }
         case 'logic':

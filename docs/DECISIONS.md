@@ -195,3 +195,9 @@ One line of reasoning per decision. Newest at the bottom of each section.
 - **The "+" menu offers "Ending…"** where the story already ends without a named ending: just before or after a closing `-> END`, and in the gap just below a block of replies when the last reply ends the story (the "→ END" shown right above that gap is the last reply's). It isn't offered where an ending is already named; change that one in "Goes to".
 - **"Goes to" (replies and go-to lines) lists "Ends: <title>" for each ending.** Picking one makes the reply or line end the story with that ending, replacing where it went before. Picking another ending changes the tag. Picking a scene, or "Continues below", removes the ending tag, since an ending must be followed by `-> END`. A reply that went to a scene on its own line (`* [x] -> hub`) and then gets an ending, then a scene again, keeps the divert on its own line in the body (`* [x]` / `-> hub`).
 - **Changing where a reply goes keeps it selected** in the inspector; the "+" menu selects the new ending line.
+
+## After stage 10: increase and decrease number facts
+
+- **Number facts can be set, increased or decreased** from the fact-change inspector ("Set to a value" / "Increase by" / "Decrease by"). They're written as `~ x = 3`, `~ x += 2` and `~ x -= 2`. Switching keeps the number in the field. Changing only the number patches just the number.
+- **Existing `~ x++` and `~ x--` lines** show as increase / decrease by 1 and stay as written until edited; editing one rewrites it as `+= n` / `-= n` (or `= n`).
+- **Other facts are only set.** Moving an increase line to a true/false or text fact turns it into a set line with that fact's starting value; `+=`/`-=` on a non-number fact stays "edited as Ink".

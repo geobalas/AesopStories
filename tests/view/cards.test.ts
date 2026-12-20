@@ -97,6 +97,16 @@ describe('view model: anna', () => {
       kind: 'fact',
       text: 'set searched_body → true',
     });
+    expect(card(two, 'marek_stay').items[0]).toMatchObject({
+      kind: 'fact',
+      text: 'increase marek_trusts by 1',
+    });
+    const dec = deriveSrc('VAR n = 0\n=== a ===\n~ n -= 2\n~ n--\n-> END\n').view;
+    expect(
+      card(dec, 'a')
+        .items.slice(0, 2)
+        .map((i) => (i as { text: string }).text),
+    ).toEqual(['decrease n by 2', 'decrease n by 1']);
   });
 
   it('records where handles sit inside condition tabs', () => {

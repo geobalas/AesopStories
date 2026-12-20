@@ -95,3 +95,65 @@ describe('setFactChange', () => {
     ).toBe(V.replace('~ weapon = "knife"', '~ seen = true'));
   });
 });
+
+describe('setFactChange: increase and decrease a number fact', () => {
+  const N = `VAR trust = 0\n-> a\n=== a ===\nHi # from:s\n~ trust = 3\n~ trust += 2\n~ trust -= 1\n~ trust++\n~trust--\n-> END\n`;
+  const line = (src: string, n: number) => src.split('\n')[n];
+  const change = (
+    text: string,
+    c: { mode?: 'set' | 'add' | 'subtract'; value?: string; name?: string },
+  ) => run(N, (f) => ({ type: 'setFactChange', cstId: f.item(text), ...c }));
+
+  it('switches between set, increase and decrease', () => {
+    expect(line(change('~ trust = 3', { mode: 'add', value: '2' }).ink, 4)).toBe('~ trust += 2');
+    expect(line(change('~ trust = 3', { mode: 'subtract', value: '5' }).ink, 4)).toBe(
+      '~ trust -= 5',
+    );
+    expect(line(change('~ trust += 2', { mode: 'set', value: '7' }).ink, 5)).toBe('~ trust = 7');
+    expect(line(change('~ trust += 2', { mode: 'subtract' }).ink, 5)).toBe('~ trust -= 2');
+  });
+
+  it('changes only the amount when the kind of change stays', () => {
+    const r = change('~ trust += 2', { value: '4' });
+    expect(r.ink).toBe(N.replace('~ trust += 2', '~ trust += 4'));
+    expect(change('~ trust -= 1', { mode: 'subtract', value: '3' }).ink).toBe(
+      N.replace('~ trust -= 1', '~ trust -= 3'),
+    );
+    expect(change('~ trust += 2', { mode: 'add', value: '2' }).changed).toBe(false);
+  });
+
+  it('edits ++ and -- lines, which count as 1', () => {
+    expect(line(change('~ trust++', { value: '3' }).ink, 7)).toBe('~ trust += 3');
+    expect(line(change('~ trust++', { mode: 'set', value: '0' }).ink, 7)).toBe('~ trust = 0');
+    expect(line(change('~trust--', { mode: 'add' }).ink, 8)).toBe('~trust += 1');
+    expect(change('~ trust++', { mode: 'add', value: '1' }).changed).toBe(false);
+  });
+
+  it('changes which fact on any kind of line', () => {
+    const src = N.replace('VAR trust = 0', 'VAR trust = 0\nVAR fear = 0');
+    const out = run(src, (f) => ({
+      type: 'setFactChange',
+      cstId: f.item('~ trust -= 1'),
+      name: 'fear',
+    })).ink;
+    expect(out).toBe(src.replace('~ trust -= 1', '~ fear -= 1'));
+    const inc = run(src, (f) => ({
+      type: 'setFactChange',
+      cstId: f.item('~ trust++'),
+      name: 'fear',
+    })).ink;
+    expect(inc).toBe(src.replace('~ trust++', '~ fear++'));
+  });
+
+  it('refuses an empty amount and keeps CRLF', () => {
+    expect(change('~ trust += 2', { value: '  ' }).changed).toBe(false);
+    const crlf = N.replace(/\n/g, '\r\n');
+    const out = run(crlf, (f) => ({
+      type: 'setFactChange',
+      cstId: f.item('~ trust = 3'),
+      mode: 'add',
+      value: '1',
+    })).ink;
+    expect(out).toBe(crlf.replace('~ trust = 3', '~ trust += 1'));
+  });
+});

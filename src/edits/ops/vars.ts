@@ -8,6 +8,8 @@ import { buildSymbolTable } from '../../semantics';
 import type { CstNode, NodeId, VarDeclNode } from '../../syntax';
 import type { EditContext } from './context';
 import type { OpResult } from './messages';
+import { factChangeOf, type FactChangeMode } from '../../semantics';
+import type { TextPatch } from '../patch';
 import { isInkName } from './scenes';
 
 const NONE: OpResult = { patches: [] };
@@ -139,22 +141,42 @@ export function deleteVar(ctx: EditContext, name: string): OpResult {
 }
 
 /** Changes a `~ fact = value` line: which fact, and/or the value (Ink). */
+const MODE_OP: Record<FactChangeMode, string> = { set: '=', add: '+=', subtract: '-=' };
+
 export function setFactChange(
   ctx: EditContext,
   cstId: NodeId,
-  change: { name?: string; value?: string },
+  change: { name?: string; value?: string; mode?: FactChangeMode },
 ): OpResult {
   const n = ctx.node(cstId);
-  if (n?.kind !== 'LogicLine' || n.assign?.op !== '=' || !n.assign.exprSpan) return NONE;
-  const patches = [];
-  if (change.name !== undefined) {
+  const a = n?.kind === 'LogicLine' ? n.assign : undefined;
+  if (!a) return NONE;
+  const patches: TextPatch[] = [];
+  if (change.name !== undefined && change.name !== a.name) {
     if (!isInkName(change.name)) return NONE;
-    patches.push({ file: 'ink' as const, ...n.assign.nameSpan, text: change.name });
+    patches.push({ file: 'ink', ...a.nameSpan, text: change.name });
   }
+  const now = factChangeOf(a.op, a.expr);
+  const mode = change.mode ?? now.mode;
+  let value = now.value;
   if (change.value !== undefined) {
-    const v = change.value.replace(/\r\n|\r|\n/g, ' ').trim();
-    if (!v) return NONE;
-    patches.push({ file: 'ink' as const, ...n.assign.exprSpan, text: v });
+    value = change.value.replace(/\r\n|\r|\n/g, ' ').trim();
+    if (!value) return NONE;
+  }
+  if (mode === now.mode && value === now.value) return { patches };
+  if (a.exprSpan && a.op === MODE_OP[mode]) {
+    // Same kind of change: only the value.
+    patches.push({ file: 'ink', ...a.exprSpan, text: value });
+  } else {
+    // A different operator (or `++`/`--`): rewrite from the operator to the end.
+    const end = a.exprSpan?.end ?? a.opSpan.end;
+    const before = ctx.src.slice(a.nameSpan.end, a.opSpan.start);
+    patches.push({
+      file: 'ink',
+      start: a.nameSpan.end,
+      end,
+      text: `${before || ' '}${MODE_OP[mode]} ${value}`,
+    });
   }
   return { patches };
 }

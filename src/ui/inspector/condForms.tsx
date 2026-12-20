@@ -4,7 +4,15 @@
  */
 import { useState } from 'react';
 import type { EditOp } from '../../edits';
-import { factType, quoteText, unquoteText, type CondItem, type SetItem } from '../../semantics';
+import {
+  factChangeOf,
+  factType,
+  quoteText,
+  unquoteText,
+  type CondItem,
+  type FactChangeMode,
+  type SetItem,
+} from '../../semantics';
 import type { CondBlockNode } from '../../syntax';
 import { useStore } from '../../state/store';
 import { ItemActions } from './actions';
@@ -218,7 +226,9 @@ export function FactChangeForm({ item }: { item: SetItem }) {
   const fact = facts?.find((v) => v.name === item.varName);
   const type = fact ? factType(fact.value) : 'other';
   const [draft, setDraft] = useState<string | null>(null);
-  if (item.op !== '=') {
+  const change = factChangeOf(item.op, item.expr);
+  // Increase / decrease are offered for number facts; other changes of other facts are Ink.
+  if (item.op !== '=' && type !== 'number') {
     return (
       <div className="form">
         <h3>Story fact change</h3>
@@ -244,10 +254,12 @@ export function FactChangeForm({ item }: { item: SetItem }) {
       if (/^-?\d+(?:\.\d+)?$/.test(d.trim())) setValue(d.trim());
     } else if (d.trim() && !/[{}]/.test(d)) setValue(d.trim());
   };
-  const shown = type === 'text' ? unquoteText(item.expr) : item.expr;
+  const shown = type === 'text' ? unquoteText(item.expr) : change.value;
+  const setMode = (mode: FactChangeMode) =>
+    runSelected((id) => ({ type: 'setFactChange', cstId: id, mode }));
   return (
     <div className="form" data-testid="fact-change-inspector">
-      <h3>Set story fact</h3>
+      <h3>{type === 'number' ? 'Change story fact' : 'Set story fact'}</h3>
       <div className="field">
         <label htmlFor="fact-change-name">Story fact</label>
         <select
@@ -259,11 +271,14 @@ export function FactChangeForm({ item }: { item: SetItem }) {
             if (!next) return;
             // A different fact keeps the value when the type matches, else takes its default.
             const value = factType(next.value) === type ? undefined : next.value.trim();
+            // Only numbers are increased or decreased: another fact is set instead.
+            const toSet = change.mode !== 'set' && factType(next.value) !== 'number';
             runSelected((id) => ({
               type: 'setFactChange',
               cstId: id,
               name: next.name,
               ...(value !== undefined ? { value } : {}),
+              ...(toSet ? { mode: 'set' as const } : {}),
             }));
           }}
         >
@@ -275,8 +290,23 @@ export function FactChangeForm({ item }: { item: SetItem }) {
           ))}
         </select>
       </div>
+      {type === 'number' ? (
+        <div className="field">
+          <label htmlFor="fact-change-mode">Change</label>
+          <select
+            id="fact-change-mode"
+            data-testid="fact-change-mode"
+            value={change.mode}
+            onChange={(e) => setMode(e.target.value as FactChangeMode)}
+          >
+            <option value="set">Set to a value</option>
+            <option value="add">Increase by</option>
+            <option value="subtract">Decrease by</option>
+          </select>
+        </div>
+      ) : null}
       <div className="field">
-        <label htmlFor="fact-change-value">Becomes</label>
+        <label htmlFor="fact-change-value">{change.mode === 'set' ? 'Becomes' : 'By'}</label>
         {type === 'bool' ? (
           <select
             id="fact-change-value"

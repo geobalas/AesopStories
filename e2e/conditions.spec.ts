@@ -241,3 +241,50 @@ test('the raw editor warns when the scene name changes, and Cancel changes nothi
   await expect(editor).toBeHidden();
   expect(await ink(page)).toBe(ANNA);
 });
+
+test('a number fact can be increased, decreased or set', async ({ page }) => {
+  await openFixture(page, 'two-characters');
+  await focusCard(page, 'marek_stay');
+  await page.evaluate(() => {
+    const st = (
+      window as unknown as {
+        __storyGraph: {
+          store: {
+            getState(): {
+              derived: {
+                analysis: { story: { knots: { name: string; body: { cstId: number }[] }[] } };
+              };
+              select(sel: object): void;
+            };
+          };
+        };
+      }
+    ).__storyGraph.store.getState();
+    const knot = st.derived.analysis.story.knots.find((k) => k.name === 'marek_stay')!;
+    st.select({ knot: 'marek_stay', cstId: knot.body[0]!.cstId });
+  });
+  const form = page.getByTestId('fact-change-inspector');
+  await expect(form.getByRole('heading')).toHaveText('Change story fact');
+  await expect(form.getByTestId('fact-change-mode')).toHaveValue('add');
+  await expect(form.getByTestId('fact-change-value')).toHaveValue('1');
+  await expect(page.locator('[data-scene="marek_stay"]')).toContainText(
+    'increase marek_trusts by 1',
+  );
+
+  await form.getByTestId('fact-change-value').fill('3');
+  await form.getByTestId('fact-change-value').press('Enter');
+  await expect.poll(() => ink(page)).toContain('\n~ marek_trusts += 3\n');
+
+  await form.getByTestId('fact-change-mode').selectOption('subtract');
+  await expect.poll(() => ink(page)).toContain('\n~ marek_trusts -= 3\n');
+  await expect(page.locator('[data-scene="marek_stay"]')).toContainText(
+    'decrease marek_trusts by 3',
+  );
+
+  await form.getByTestId('fact-change-mode').selectOption('set');
+  await expect.poll(() => ink(page)).toContain('\n~ marek_trusts = 3\n');
+  await expect(form.getByText('Becomes')).toBeVisible();
+  await form.getByTestId('fact-change-value').fill('0');
+  await form.getByTestId('fact-change-value').press('Enter');
+  await expect.poll(() => ink(page)).toContain('\n~ marek_trusts = 0\n');
+});

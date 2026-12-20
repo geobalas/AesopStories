@@ -129,6 +129,18 @@ export function factType(value: string): FactType {
   return 'other';
 }
 
+/** How a `~` line changes a fact: `=` sets it, `+=`/`++` increase it, `-=`/`--` decrease it. */
+export type FactChangeMode = 'set' | 'add' | 'subtract';
+
+/** The kind of change and its value or amount (`++` and `--` count as 1). */
+export function factChangeOf(
+  op: string,
+  expr: string | undefined,
+): { mode: FactChangeMode; value: string } {
+  const mode: FactChangeMode = op === '=' ? 'set' : op === '+=' || op === '++' ? 'add' : 'subtract';
+  return { mode, value: op === '++' || op === '--' ? '1' : (expr ?? '').trim() };
+}
+
 /** A text value as an Ink string literal, and back. */
 export const quoteText = (s: string) => `"${s.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
 export const unquoteText = (lit: string) =>

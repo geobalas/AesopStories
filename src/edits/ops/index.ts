@@ -173,7 +173,14 @@ export type EditOp =
   /** A cycle/sequence's variants (plain text) and, optionally, its kind. */
   | { type: 'setVariants'; cstId: NodeId; variants: string[]; seqType?: SequenceType }
   /** Edits a `~ fact = value` line. */
-  | { type: 'setFactChange'; cstId: NodeId; name?: string; value?: string }
+  | {
+      type: 'setFactChange';
+      cstId: NodeId;
+      name?: string;
+      value?: string;
+      /** Set to the value, or increase / decrease by it (number facts). */
+      mode?: 'set' | 'add' | 'subtract';
+    }
   /**
    * A new scene after `after`. `wire` points that reply or divert at it, and
    * `pos` saves its position (a drop on the canvas); `pin` saves the current
@@ -338,6 +345,7 @@ export function computePatches(
       return setFactChange(ctx(), op.cstId, {
         ...(op.name !== undefined ? { name: op.name } : {}),
         ...(op.value !== undefined ? { value: op.value } : {}),
+        ...(op.mode !== undefined ? { mode: op.mode } : {}),
       });
     case 'renameScene':
       return renameScene(ctx(), op.from, op.to);
