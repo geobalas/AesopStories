@@ -13,6 +13,7 @@ describe('pickSources', () => {
       ok: true,
       storyFile: 'story.ink',
       missing: [],
+      lastModified: {},
       sources: { ink: 'ink', characters: '[]', endings: '{}' },
     });
   });
@@ -25,6 +26,14 @@ describe('pickSources', () => {
       missing: ['characters.json', 'endings.json'],
     });
     expect(r.ok && r.sources.characters).toBe('');
+  });
+
+  it('keeps modification times', () => {
+    const r = pickSources([
+      { name: 'story.ink', text: '', lastModified: 5 },
+      { name: 'endings.json', text: '{}', lastModified: 7 },
+    ]);
+    expect(r.ok && r.lastModified).toEqual({ ink: 5, endings: 7 });
   });
 
   it('refuses no .ink file or several', () => {

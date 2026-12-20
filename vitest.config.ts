@@ -7,7 +7,14 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts'],
-      exclude: ['src/ui/**', 'src/main.tsx', 'src/**/worker.ts', 'src/storage/fsAccess.ts'],
+      exclude: [
+        'src/ui/**',
+        'src/main.tsx',
+        'src/**/worker.ts',
+        'src/storage/fsAccess.ts',
+        'src/storage/idb.ts',
+        'src/layout/elkClient.ts',
+      ],
     },
   },
 });

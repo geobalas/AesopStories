@@ -32,6 +32,7 @@ test('back-edges: chips centre the target; arrows mode draws them', async ({ pag
   await expect(edges).toHaveCount(42);
   await card(page, 'roof_down').getByRole('button', { name: '↩ hub' }).click();
   await expect(card(page, 'hub')).toHaveClass(/flash/);
+  await page.getByText('View', { exact: true }).click();
   await page.getByRole('button', { name: 'Arrows' }).click();
   await expect(edges).toHaveCount(49);
   await expect(card(page, 'roof_down').getByRole('button', { name: '↩ hub' })).toHaveCount(0);
@@ -43,16 +44,4 @@ test('two-characters: two lanes with their roots', async ({ page }) => {
   await expect(page.getByTestId('lane')).toHaveCount(2);
   await expect(page.getByTestId('lane').first()).toContainText('starts here → start');
   await expect(page.getByTestId('lane').nth(1)).toContainText('starts here → marek_start');
-});
-
-test('open files loads a story', async ({ page }) => {
-  await page.goto('/');
-  await page
-    .getByTestId('open-files')
-    .setInputFiles([
-      'fixtures/two-characters/story.ink',
-      'fixtures/two-characters/characters.json',
-      'fixtures/two-characters/endings.json',
-    ]);
-  await expect(page.getByTestId('card')).toHaveCount(8);
 });

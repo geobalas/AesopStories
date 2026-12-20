@@ -1,11 +1,23 @@
 /**
- * The app store (CLAUDE.md §6.7). Stage 3: read-only. Sources are replaced as a
- * whole when a story is loaded; derived data is recomputed synchronously and the
- * layout runs asynchronously in a worker.
+ * The app store (CLAUDE.md §6.7). The only ways to change `sources` are
+ * `dispatch(op)` (an edit, undoable), `loadStory` (opening a story) and
+ * `replaceSources` (restoring a version or reloading from disk; undoable).
+ * Derived data is recomputed synchronously; layout runs in a worker.
  */
 import { create } from 'zustand';
-import type { Sources } from '../edits/patch';
+import {
+  applyPatches,
+  computePatches,
+  describeOp,
+  type EditOp,
+  type FileKey,
+  type Sources,
+} from '../edits';
 import type { LayoutResult } from '../layout/elk';
+import type { AdapterKind } from '../storage/adapter';
+import type { ExternalChange, SaveStatus } from '../storage/autosave';
+import type { Snapshot } from '../storage/history';
+import type { StoryView } from '../view/cards';
 import { derive, type Derived } from '../view/derive';
 
 export type BackEdgeMode = 'chips' | 'arrows';
@@ -20,19 +32,69 @@ export interface LayoutState {
   status: 'idle' | 'running' | 'ready' | 'error';
   key?: string;
   result?: LayoutResult;
+  /** The view the result was computed for (cards render from it until the next result). */
+  view?: StoryView;
   error?: string;
 }
 
+export interface StoryInfo {
+  key: string;
+  name: string;
+  kind: AdapterKind;
+  files: Record<FileKey, string>;
+  canWrite: boolean;
+}
+
+export interface SaveState {
+  status: SaveStatus;
+  lastSavedAt?: number;
+  error?: string;
+}
+
+export interface UndoEntry {
+  sources: Sources;
+  label: string;
+}
+
+export interface CompareSpec {
+  title: string;
+  leftLabel: string;
+  rightLabel: string;
+  left: Sources;
+  right: Sources;
+}
+
+export const UNDO_LIMIT = 300;
+
 export interface AppState {
   sources: Sources | null;
-  storyName?: string;
+  story?: StoryInfo;
   derived: Derived | null;
+  undoStack: UndoEntry[];
+  redoStack: UndoEntry[];
+  save: SaveState;
+  /** A file changed on disk while there were unsaved edits. */
+  conflict?: ExternalChange;
+  /** Unsaved work found in versions that is newer than the files. */
+  restoreOffer?: Snapshot;
+  toast?: { id: number; text: string };
+  versionsOpen: boolean;
+  compare?: CompareSpec;
   viewSettings: ViewSettings;
   /** Selected tab per condition block (`<scene>#<index>`). */
   condTabs: Record<string, number>;
   layout: LayoutState;
-  replaceSources(sources: Sources, storyName?: string): void;
+
+  loadStory(sources: Sources, story: StoryInfo): void;
   closeStory(): void;
+  /** Applies an edit. Returns false when it changed nothing. */
+  dispatch(op: EditOp): boolean;
+  /** Replaces the sources as one undoable step (restore a version, reload from disk). */
+  replaceSources(sources: Sources, label: string): void;
+  undo(): void;
+  redo(): void;
+  set(patch: Partial<AppState>): void;
+  showToast(text: string): void;
   setViewSetting<K extends keyof ViewSettings>(key: K, value: ViewSettings[K]): void;
   setCondTab(key: string, tab: number): void;
   setLayout(layout: LayoutState): void;
@@ -60,18 +122,100 @@ function save(key: string, value: unknown) {
   }
 }
 
+const push = (stack: UndoEntry[], entry: UndoEntry) => [...stack, entry].slice(-UNDO_LIMIT);
+
+let toastSeq = 0;
+
 export const useStore = create<AppState>()((set, get) => ({
   sources: null,
   derived: null,
+  undoStack: [],
+  redoStack: [],
+  save: { status: 'saved' },
+  versionsOpen: false,
   viewSettings: load(VIEW_KEY, DEFAULT_VIEW),
   condTabs: load<Record<string, number>>(TABS_KEY, {}),
   layout: { status: 'idle' },
 
-  replaceSources(sources, storyName) {
-    set({ sources, storyName: storyName ?? get().storyName, derived: derive(sources) });
+  loadStory(sources, story) {
+    set({
+      sources,
+      story,
+      derived: derive(sources),
+      undoStack: [],
+      redoStack: [],
+      conflict: undefined,
+      restoreOffer: undefined,
+      compare: undefined,
+      save: { status: story.canWrite ? 'saved' : 'browser' },
+      layout: { status: 'idle' },
+    });
   },
   closeStory() {
-    set({ sources: null, derived: null, storyName: undefined, layout: { status: 'idle' } });
+    set({
+      sources: null,
+      story: undefined,
+      derived: null,
+      undoStack: [],
+      redoStack: [],
+      conflict: undefined,
+      restoreOffer: undefined,
+      compare: undefined,
+      versionsOpen: false,
+      layout: { status: 'idle' },
+    });
+  },
+  dispatch(op) {
+    const { sources, derived } = get();
+    if (!sources || !derived) return false;
+    const { patches } = computePatches(sources, derived.parse.cst, derived.analysis.story, op);
+    if (patches.length === 0) return false;
+    const next = applyPatches(sources, patches);
+    set({
+      sources: next,
+      derived: derive(next),
+      undoStack: push(get().undoStack, { sources, label: describeOp(op) }),
+      redoStack: [],
+    });
+    return true;
+  },
+  replaceSources(next, label) {
+    const { sources } = get();
+    if (!sources) return;
+    set({
+      sources: next,
+      derived: derive(next),
+      undoStack: push(get().undoStack, { sources, label }),
+      redoStack: [],
+    });
+  },
+  undo() {
+    const { sources, undoStack, redoStack } = get();
+    const entry = undoStack.at(-1);
+    if (!sources || !entry) return;
+    set({
+      sources: entry.sources,
+      derived: derive(entry.sources),
+      undoStack: undoStack.slice(0, -1),
+      redoStack: [...redoStack, { sources, label: entry.label }],
+    });
+  },
+  redo() {
+    const { sources, undoStack, redoStack } = get();
+    const entry = redoStack.at(-1);
+    if (!sources || !entry) return;
+    set({
+      sources: entry.sources,
+      derived: derive(entry.sources),
+      redoStack: redoStack.slice(0, -1),
+      undoStack: push(undoStack, { sources, label: entry.label }),
+    });
+  },
+  set(patch) {
+    set(patch);
+  },
+  showToast(text) {
+    set({ toast: { id: ++toastSeq, text } });
   },
   setViewSetting(key, value) {
     const viewSettings = { ...get().viewSettings, [key]: value };

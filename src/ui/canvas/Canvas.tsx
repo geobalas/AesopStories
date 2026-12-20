@@ -47,7 +47,7 @@ function useLayout() {
     };
     layoutInWorker(input).then(
       ({ key, result }) => {
-        if (!cancelled) setLayout({ status: 'ready', key, result });
+        if (!cancelled) setLayout({ status: 'ready', key, result, view });
       },
       (e: unknown) => {
         if (!cancelled) setLayout({ status: 'error', error: String(e) });
@@ -61,8 +61,8 @@ function useLayout() {
 }
 
 function Flow() {
-  const view = useStore((s) => s.derived?.view);
   const layout = useStore((s) => s.layout);
+  const storyKey = useStore((s) => s.story?.key);
   const backEdges = useStore((s) => s.viewSettings.backEdges);
   const minimap = useStore((s) => s.viewSettings.minimap);
   const condTabs = useStore((s) => s.condTabs);
@@ -70,25 +70,49 @@ function Flow() {
   const rf = useReactFlow<StoryFlowNode, StoryFlowEdge>();
   const fitted = useRef<string | undefined>(undefined);
 
+  // Cards render from the view the layout was computed for, so a moved card
+  // doesn't jump back while the next layout runs.
   const flow = useMemo(() => {
-    if (!view || !layout.result) return { nodes: [], edges: [] };
-    return buildFlow(view, layout.result, sizes, { backEdges }, condTabs);
-  }, [view, layout.result, sizes, backEdges, condTabs]);
+    if (!layout.view || !layout.result) return { nodes: [], edges: [] };
+    const sizesFor = new Map(
+      layout.view.cards.map((c) => [c.id, sizes.get(c.id) ?? estimateCardSize(c)]),
+    );
+    return buildFlow(layout.view, layout.result, sizesFor, { backEdges }, condTabs);
+  }, [layout.view, layout.result, sizes, backEdges, condTabs]);
 
-  // Dragging works, but positions reset when the layout changes (read-only stage).
   const [nodes, setNodes, onNodesChange] = useNodesState<StoryFlowNode>([]);
   const [edges, setEdges] = useEdgesState<StoryFlowEdge>([]);
   useEffect(() => setNodes(flow.nodes), [flow.nodes, setNodes]);
   useEffect(() => setEdges(flow.edges), [flow.edges, setEdges]);
 
-  // Fit once per new layout, after React Flow has measured the cards.
+  // Fit once per opened story, after React Flow has measured the cards.
   const initialized = useNodesInitialized();
   useEffect(() => {
-    if (initialized && layout.key && fitted.current !== layout.key && nodes.length > 0) {
-      fitted.current = layout.key;
+    if (initialized && storyKey && fitted.current !== storyKey && nodes.length > 0) {
+      fitted.current = storyKey;
       void rf.fitView({ padding: 0.06, duration: 0 });
     }
-  }, [initialized, layout.key, nodes.length, rf]);
+  }, [initialized, storyKey, nodes.length, rf]);
+
+  // Dropping card(s) saves their positions. Cards without a saved position are
+  // pinned where they are at the same time, so nothing else moves.
+  const onNodeDragStop = useCallback(
+    (_e: unknown, _node: StoryFlowNode, dragged: StoryFlowNode[]) => {
+      const saved = useStore.getState().derived?.analysis.story.layout.positions;
+      const movedIds = new Set(dragged.filter((n) => n.type === 'card').map((n) => n.id));
+      if (movedIds.size === 0) return;
+      const cards = rf.getNodes().filter((n) => n.type === 'card');
+      const at = (n: StoryFlowNode) => ({
+        knot: n.id,
+        x: Math.round(n.position.x),
+        y: Math.round(n.position.y),
+      });
+      const moves = cards.filter((n) => movedIds.has(n.id)).map(at);
+      const pin = cards.filter((n) => !movedIds.has(n.id) && !saved?.has(n.id)).map(at);
+      useStore.getState().dispatch({ type: 'moveCards', moves, pin });
+    },
+    [rf],
+  );
 
   const focusScene = useCallback(
     (scene: string) => {
@@ -114,6 +138,7 @@ function Flow() {
         nodes={nodes}
         edges={edges}
         onNodesChange={onNodesChange}
+        onNodeDragStop={onNodeDragStop}
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
         defaultEdgeOptions={defaultEdgeOptions}

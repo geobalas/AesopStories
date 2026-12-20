@@ -19,6 +19,7 @@
   "dependencies": {
     "@xyflow/react": "^12.12.1",
     "elkjs": "^0.12.2",
+    "idb-keyval": "^6.3.0",
     "inkjs": "^2.4.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",

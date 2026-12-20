@@ -66,3 +66,24 @@ One line of reasoning per decision. Newest at the bottom of each section.
 - **View settings and the selected tab per condition block** are remembered in localStorage (keys `story-graph:view`, `story-graph:tabs`). Tab keys are `<scene>#<n>` (n-th block in the scene).
 - **Dev fixtures** (`?fixture=anna`, links on the start screen) load through `import.meta.glob` guarded by `import.meta.env.DEV`; the production build contains no fixture text (checked).
 - **`scripts/screenshot.mjs`** captures a fixture (optionally zoomed on a scene) from a running dev server, for stage reports.
+
+## Stage 4 — Files, saving, versions
+
+- **New dependency: `idb-keyval`** (≈600 bytes, listed in the stack table) for IndexedDB: version snapshots, recent stories and their folder handles. Everything that uses it goes through a small `KeyValueStore` interface, so tests use an in-memory store.
+- **Pinning on the first move:** dropping a card also saves the current position of every card that has no saved position yet (`moveCards.pin`). Without this, the other cards would jump, because unsaved cards are placed to the right of saved ones. So the first move in a story without a layout block appends the whole block; later moves change exactly one line. The undo label counts only the dragged cards.
+- **The canvas fits the view once per opened story**, not after every layout, so moving a card doesn't re-zoom.
+- **Cards render from the view the current layout was computed for**, so a dropped card doesn't jump back while the next layout runs (a few ms).
+- **Missing JSON files** are held in the editor as `[]` / `{}` (with no file on disk) and are created with the first save of any change, or with Cmd/Ctrl+S. Opening a story never writes anything.
+- **Snapshots are taken before writing**, on every save attempt (identical auto-saves are skipped), so work is in versions even when the write fails.
+- **Only auto-saves are de-duplicated.** Named, "before restore" and "before reload" versions are always stored, so restoring can always be undone from Versions.
+- **Cmd/Ctrl+S** saves immediately and records an `autosave` snapshot. `manual` is reserved for named versions ("Save version…"), which are kept forever.
+- **Retention buckets:** 10-minute buckets are aligned to the clock; day buckets use the writer's local calendar day. The newest snapshot is always kept, whatever its age.
+- **Restore offer:** the newest snapshot is offered when it differs from the files on disk and is newer than all of them. On the start screen it's offered for the most recent folder story when its newest snapshot is newer than the last successful write.
+- **External change detection** compares a file's modification time, then its content hash, so a file that was only touched is not a change. With local edits, "Load theirs" replaces only the files that changed on disk; local edits to other files stay. "Keep mine" overwrites only the files that changed.
+- **Browser-only stories (fallback)** get a `browser:<uuid>` key and appear in Recent stories; "Continue" opens their newest version. A snapshot is recorded when they are opened, so there is always one to continue from.
+- **Starter files:** `story.ink` has a `// <title>` comment, `-> <id>_start`, and a `<id>_start` scene with one message (`Hello?`) and `-> END`. The id is a slug of the character's name (`Zoë Kay` → `zoe_kay`). `characters.json` uses one-line objects (like the fixtures); `endings.json` is `{}`. A folder counts as empty if it only has dot-files.
+- **Undo history** is reset when a story is opened. Restoring a version and reloading from disk are undoable steps.
+- **`?fixture=<name>` now implies `?storage=memory`**: dev and e2e open fixtures as in-memory folders (files dated 1970, like old files on disk). `window.__storyGraph` exposes the memory disk to e2e in that mode only. `?storage=fallback` forces the fallback in Chromium (for testing).
+- **The stage-0 unit test that rendered the app in Node was removed**: the app now needs browser APIs at start-up; the Playwright smoke test covers the shell.
+- **The folder adapter is tested in a real browser** against the origin private file system (same handle API), in addition to the manual checklist.
+- **The back-edge, logic and minimap toggles moved into a "View" menu** in the top bar, to make room for save status, undo/redo, Tidy up and Versions.
