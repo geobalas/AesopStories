@@ -148,18 +148,20 @@ The writer can start using the tool after **stage 6** (open, view, save, edit te
 
 **Prompt**
 
-> Implement stage 6: the edit-op framework (`src/edits/ops/`, `format.ts` with indentation, line-ending and tag-style detection, Ink text escaping per INK_FORMAT §6) and these ops: message set text / set sender / add before/after / delete / move up/down / split / merge; tag add / change / remove for every TAG_SPECS tag; unknown tags as raw text. Build the UI: selection, the inspector for messages (docs/UI_SPEC.md §6), inline editing on cards (double-click or Enter; Enter splits/creates, Backspace on empty deletes), the hover "+" insert menu (Message and Wait/Status entries for now), Alt+↑/↓, Delete. Undo merges typing per field focus. For every op, write the exact-output tests and run the generic property checks (untouched text unchanged, re-parses, still compiles). E2E: edit a message in anna, add a 5m delay, undo twice, redo once, and assert the source. Stop after stage 6 and report.
+> Implement stage 6: the edit-op framework (`src/edits/ops/`, `format.ts` with indentation, line-ending and tag-style detection, Ink text escaping per INK_FORMAT §6) and these ops: message set text / set sender / add before/after / delete / move up/down / split / merge; tag add / change / remove for every TAG_SPECS tag; unknown tags as raw text. Build the UI: selection, the inspector for messages (docs/UI_SPEC.md §6), inline editing on cards (double-click or Enter; Enter splits/creates, Backspace on empty deletes), the hover "+" insert menu (Message and Wait/Status entries for now), Alt+↑/↓, Delete. Undo merges typing per field focus. Add the "compact cards" view setting (UI_SPEC §6, Nothing selected): bubbles clamp to two lines, replies that rejoin stack instead of sitting side by side, and `layout/sizes.ts` estimates the compact heights (still deterministic, still no DOM). For every op, write the exact-output tests and run the generic property checks (untouched text unchanged, re-parses, still compiles). E2E: edit a message in anna, add a 5m delay, undo twice, redo once, and assert the source. Stop after stage 6 and report.
 
 **Acceptance tests**
 - Exact-output tests for every op, in LF and CRLF files and with tab-indented files.
 - Escaping round-trips (`#`, `{`, `}`, `[`, `]`, `//`, `->`, `<>`, leading `*`/`-`).
 - Property checks pass for all ops on all compilable fixtures.
+- Compact cards: size estimates are deterministic, and anna's `start` card is less than half its normal estimated height.
 
 **Manual checklist**
 - [ ] Type a new message under Anna's first line and press Enter three times; you get three new bubbles, all `# from:anna`.
 - [ ] Set "busy for 10m · checking" after a message; the wait row appears and the tag is correct in the file.
 - [ ] `git diff` after editing one message shows one changed line.
 - [ ] Undo/redo feel natural while typing.
+- [ ] With compact cards on, anna fits on one screen at a readable zoom, and switching it off restores the full cards.
 
 ---
 
@@ -167,13 +169,14 @@ The writer can start using the tool after **stage 6** (open, view, save, edit te
 
 **Prompt**
 
-> Implement stage 7: ops for replies (add, delete, set label, toggle once/sticky, set/clear condition as raw text for now, set/clear target, add inline reply body, move) and scenes (create, create-from-reply-drag, rename with reference updates in diverts and visit-count expressions, delete with incoming-edge guard and force, duplicate), plus flow ops (add divert, add conditional divert, add ending + END). Build the UI: the reply inspector (target picker; the condition is a raw text field until stage 8), the scene inspector, drag-to-rewire on handles, drop on empty canvas → New scene popover (auto-slug, unique), Delete on a selected edge, the card ⋯ menu, and keyboard N/M/R/W. New scenes are inserted in the source after the originating scene; their position is the drop point. Also wire stage-5 quick fixes that are now possible (create missing scene, create character stub, remove orphan layout lines). Rename must not touch message text, strings or comments. Test that explicitly. E2E: drag from a hub reply to empty space, name it, add a message, and check the source. Stop after stage 7 and report.
+> Implement stage 7: ops for replies (add, delete, set label, toggle once/sticky, set/clear condition as raw text for now, set/clear target, add inline reply body, move) and scenes (create, create-from-reply-drag, rename with reference updates in diverts and visit-count expressions, delete with incoming-edge guard and force, duplicate), plus flow ops (add divert, add conditional divert, add ending + END). Build the UI: the reply inspector (target picker; the condition is a raw text field until stage 8), the scene inspector, drag-to-rewire on handles, drop on empty canvas → New scene popover (auto-slug, unique), Delete on a selected edge, the card ⋯ menu, and keyboard N/M/R/W. New scenes are inserted in the source after the originating scene; their position is the drop point. Also wire stage-5 quick fixes that are now possible (create missing scene, create character stub, remove orphan layout lines). Rename must not touch message text, strings or comments. Test that explicitly. Keep the remembered condition tab (localStorage `story-graph:tabs`, keyed `<scene>#<n>` since stage 3) attached to its block: renaming a scene moves its entries to the new name, deleting a scene drops them, and duplicating copies them. E2E: drag from a hub reply to empty space, name it, add a message, and check the source. Stop after stage 7 and report.
 
 **Acceptance tests**
 - Rename tests: a knot named `hub` with a message containing "hub" and a VAR `hub_visits`. Only real references change.
 - Delete guard, and force-delete clears the diverts.
 - Create-from-drag yields the exact expected Ink and an `@pos` line.
 - Property checks for all new ops.
+- Renaming a scene keeps the tab selected in each of its condition blocks.
 
 **Manual checklist**
 - [ ] Build a 3-scene branch from scratch without touching Ink, and it compiles.
@@ -186,12 +189,13 @@ The writer can start using the tool after **stage 6** (open, view, save, edit te
 
 **Prompt**
 
-> Implement stage 8: the condition builder (story fact / scene visited rows, operators, and/or, Advanced raw), used for reply conditions and branch conditions; condition-block ops (wrap, add/remove/reorder branch, edit condition, convert to visit variants, unwrap); variables ops (add VAR, rename with reference updates, change default, delete with guard, add set item) and the Story facts sidebar; cycle/sequence variant editing; the raw Ink editor per scene (CodeMirror 6 with simple Ink highlighting, live diagnostics, Apply/Cancel, name-change warning). Insert menu gains Reply, Condition, Set story fact, Go to scene, Ending. The condition builder parses existing expressions it understands back into rows and falls back to Advanced otherwise, and test this both ways. Stop after stage 8 and report.
+> Implement stage 8: the condition builder (story fact / scene visited rows, operators, and/or, Advanced raw), used for reply conditions and branch conditions; condition-block ops (wrap, add/remove/reorder branch, edit condition, convert to visit variants, unwrap); variables ops (add VAR, rename with reference updates, change default, delete with guard, add set item) and the Story facts sidebar; cycle/sequence variant editing; the raw Ink editor per scene (CodeMirror 6 with simple Ink highlighting, live diagnostics, Apply/Cancel, name-change warning). Insert menu gains Reply, Condition, Set story fact, Go to scene, Ending. The condition builder parses existing expressions it understands back into rows and falls back to Advanced otherwise, and test this both ways. Condition-block ops must keep each block's remembered tab: wrapping, unwrapping or adding a block above another must not make that block show a different tab (re-key the stored tabs when blocks are added or removed, or switch to a key that doesn't depend on block order; record the choice in DECISIONS.md). Stop after stage 8 and report.
 
 **Acceptance tests**
 - Builder ↔ expression round-trip for supported shapes. Unsupported shapes stay verbatim.
 - Every condition-block op has exact-output tests, including nested blocks inside replies.
 - VAR rename doesn't touch strings or text.
+- Adding or removing a condition block above another keeps the lower block's selected tab.
 - The raw editor applying invalid Ink still saves and produces SYN/INK problems.
 
 **Manual checklist**
