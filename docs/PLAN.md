@@ -148,13 +148,14 @@ The writer can start using the tool after **stage 6** (open, view, save, edit te
 
 **Prompt**
 
-> Implement stage 6: the edit-op framework (`src/edits/ops/`, `format.ts` with indentation, line-ending and tag-style detection, Ink text escaping per INK_FORMAT §6) and these ops: message set text / set sender / add before/after / delete / move up/down / split / merge; tag add / change / remove for every TAG_SPECS tag; unknown tags as raw text. Build the UI: selection, the inspector for messages (docs/UI_SPEC.md §6), inline editing on cards (double-click or Enter; Enter splits/creates, Backspace on empty deletes), the hover "+" insert menu (Message and Wait/Status entries for now), Alt+↑/↓, Delete. Undo merges typing per field focus. Add the "compact cards" view setting (UI_SPEC §6, Nothing selected): bubbles clamp to two lines, replies that rejoin stack instead of sitting side by side, and `layout/sizes.ts` estimates the compact heights (still deterministic, still no DOM). For every op, write the exact-output tests and run the generic property checks (untouched text unchanged, re-parses, still compiles). E2E: edit a message in anna, add a 5m delay, undo twice, redo once, and assert the source. Stop after stage 6 and report.
+> Implement stage 6: the edit-op framework (`src/edits/ops/`, `format.ts` with indentation, line-ending and tag-style detection, Ink text escaping per INK_FORMAT §6) and these ops: message set text / set sender / add before/after / delete / move up/down / split / merge; tag add / change / remove for every TAG_SPECS tag; unknown tags as raw text. Build the UI: selection (extend the stage-5 store `selection` / `select()` and the `data-cst` item outline rather than adding a second mechanism), the inspector for messages (docs/UI_SPEC.md §6), inline editing on cards (double-click or Enter; Enter splits/creates, Backspace on empty deletes), the hover "+" insert menu (Message and Wait/Status entries for now), Alt+↑/↓, Delete. Undo merges typing per field focus. Add the "compact cards" view setting (UI_SPEC §6, Nothing selected): bubbles clamp to two lines, replies that rejoin stack instead of sitting side by side, and `layout/sizes.ts` estimates the compact heights (still deterministic, still no DOM). Compact cards keep the header problem dot, and clicking a problem still outlines and centres its item: if the item is clamped or stacked, it is shown in full while selected. For every op, write the exact-output tests and run the generic property checks (untouched text unchanged, re-parses, still compiles). E2E: edit a message in anna, add a 5m delay, undo twice, redo once, and assert the source. Stop after stage 6 and report.
 
 **Acceptance tests**
 - Exact-output tests for every op, in LF and CRLF files and with tab-indented files.
 - Escaping round-trips (`#`, `{`, `}`, `[`, `]`, `//`, `->`, `<>`, leading `*`/`-`).
 - Property checks pass for all ops on all compilable fixtures.
 - Compact cards: size estimates are deterministic, and anna's `start` card is less than half its normal estimated height.
+- E2E: with compact cards on, the problem dot still shows, and clicking a problem in `fixtures/broken` outlines its item in view.
 
 **Manual checklist**
 - [ ] Type a new message under Anna's first line and press Enter three times; you get three new bubbles, all `# from:anna`.
@@ -162,6 +163,7 @@ The writer can start using the tool after **stage 6** (open, view, save, edit te
 - [ ] `git diff` after editing one message shows one changed line.
 - [ ] Undo/redo feel natural while typing.
 - [ ] With compact cards on, anna fits on one screen at a readable zoom, and switching it off restores the full cards.
+- [ ] With compact cards on, problem dots are visible and clicking a problem shows its item in full.
 
 ---
 
@@ -169,7 +171,7 @@ The writer can start using the tool after **stage 6** (open, view, save, edit te
 
 **Prompt**
 
-> Implement stage 7: ops for replies (add, delete, set label, toggle once/sticky, set/clear condition as raw text for now, set/clear target, add inline reply body, move) and scenes (create, create-from-reply-drag, rename with reference updates in diverts and visit-count expressions, delete with incoming-edge guard and force, duplicate), plus flow ops (add divert, add conditional divert, add ending + END). Build the UI: the reply inspector (target picker; the condition is a raw text field until stage 8), the scene inspector, drag-to-rewire on handles, drop on empty canvas → New scene popover (auto-slug, unique), Delete on a selected edge, the card ⋯ menu, and keyboard N/M/R/W. New scenes are inserted in the source after the originating scene; their position is the drop point. Also wire stage-5 quick fixes that are now possible (create missing scene, create character stub, remove orphan layout lines). Rename must not touch message text, strings or comments. Test that explicitly. Keep the remembered condition tab (localStorage `story-graph:tabs`, keyed `<scene>#<n>` since stage 3) attached to its block: renaming a scene moves its entries to the new name, deleting a scene drops them, and duplicating copies them. E2E: drag from a hub reply to empty space, name it, add a message, and check the source. Stop after stage 7 and report.
+> Implement stage 7: ops for replies (add, delete, set label, toggle once/sticky, set/clear condition as raw text for now, set/clear target, add inline reply body, move) and scenes (create, create-from-reply-drag, rename with reference updates in diverts and visit-count expressions, delete with incoming-edge guard and force, duplicate), plus flow ops (add divert, add conditional divert, add ending + END). Build the UI: the reply inspector (target picker; the condition is a raw text field until stage 8), the scene inspector, drag-to-rewire on handles, drop on empty canvas → New scene popover (auto-slug, unique), Delete on a selected edge, the card ⋯ menu, and keyboard N/M/R/W. New scenes are inserted in the source after the originating scene; their position is the drop point. Also wire the stage-5 quick fixes that are now possible (see the TODO list in DECISIONS.md, stage 5): **Create scene** on FLOW001 (creates the missing scene, inserted after the scene with the divert) and **Create character** on TAG002 (a stub entry with the missing id; stage 9 adds choosing the color). *Remove* for orphaned layout lines already exists (stage 5). Rename must not touch message text, strings or comments. Test that explicitly. Keep the remembered condition tab (localStorage `story-graph:tabs`, keyed `<scene>#<n>` since stage 3) attached to its block: renaming a scene moves its entries to the new name, deleting a scene drops them, and duplicating copies them. E2E: drag from a hub reply to empty space, name it, add a message, and check the source. Stop after stage 7 and report.
 
 **Acceptance tests**
 - Rename tests: a knot named `hub` with a message containing "hub" and a VAR `hub_visits`. Only real references change.
@@ -177,6 +179,7 @@ The writer can start using the tool after **stage 6** (open, view, save, edit te
 - Create-from-drag yields the exact expected Ink and an `@pos` line.
 - Property checks for all new ops.
 - Renaming a scene keeps the tab selected in each of its condition blocks.
+- Quick fixes: in `fixtures/broken` (copied in the test), *Create scene* clears FLOW001 for `nowhere` and *Create character* clears TAG002 for `zed`, with exact expected output.
 
 **Manual checklist**
 - [ ] Build a 3-scene branch from scratch without touching Ink, and it compiles.
@@ -209,12 +212,13 @@ The writer can start using the tool after **stage 6** (open, view, save, edit te
 
 **Prompt**
 
-> Implement stage 9: characters and endings sidebars (docs/UI_SPEC.md §7) with JSON patch ops (add, edit, reorder, delete with guard, change id with tag reference updates across from/unlock/busy/free/kill; endings add/edit/rename/delete with `# ending:` updates). JSON edits preserve the file's formatting style; test this against compact, 2-space and 4-space files. Lanes: lane headers with root display, "Set as start of <character>" (writes `@root`), "+ New character" creates the character, an optional `<id>_start` scene in its lane, and its `@root`. The Unassigned lane appears only when needed. Add the remaining quick fixes (create ending, create character with chosen color). Stop after stage 9 and report.
+> Implement stage 9: characters and endings sidebars (docs/UI_SPEC.md §7) with JSON patch ops (add, edit, reorder, delete with guard, change id with tag reference updates across from/unlock/busy/free/kill; endings add/edit/rename/delete with `# ending:` updates). JSON edits preserve the file's formatting style; test this against compact, 2-space and 4-space files. Lanes: lane headers with root display, "Set as start of <character>" (writes `@root`), "+ New character" creates the character, an optional `<id>_start` scene in its lane, and its `@root`. The Unassigned lane appears only when needed. Add the remaining quick fixes: **Create ending** on TAG006 (adds the id to `endings.json` and opens it in the endings sidebar), and let *Create character* (stage 7) choose the name and color. After this stage no quick fix from the stage-5 TODO list is left; remove that list from DECISIONS.md. Stop after stage 9 and report.
 
 **Acceptance tests**
 - Change id `anna` → `anna_k` updates every tag. Text containing "anna" is untouched.
 - JSON style preservation for the three formats.
 - A new character gets a lane, a root scene and an `@root` line, and validates cleanly.
+- *Create ending* on TAG006 in a copy of `fixtures/broken` clears the problem, and `endings.json` keeps its style.
 
 **Manual checklist**
 - [ ] Add a second character to anna, give them a start scene and an unlock from Anna's hub. The two lanes render, and so does the unlock edge.
