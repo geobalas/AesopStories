@@ -69,6 +69,9 @@ export function flowRules(ctx: Ctx): void {
       'error',
       `This goes to “${name}”, which doesn't exist. Create the scene, or choose another.`,
       ctx.at(e.fromItem, e.from),
+      /^[A-Za-z_][A-Za-z0-9_]*$/.test(name)
+        ? [{ label: 'Create scene', op: { type: 'createScene', name, after: e.from } }]
+        : undefined,
     );
   }
 

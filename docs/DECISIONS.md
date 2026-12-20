@@ -125,3 +125,25 @@ One line of reasoning per decision. Newest at the bottom of each section.
 - **Inspector with nothing selected** shows story stats and "View settings" (compact cards etc.).
 - **React Flow nodes keep their last measured size** when rebuilt after an edit. Without it a rebuilt card is hidden until re-measured, and keys typed in that moment were lost (seen on a busy machine).
 - **`inkjs/full` is pre-bundled in dev** (`optimizeDeps.include`): it's only imported by the compiler worker, and Vite otherwise discovers it late and reloads the page.
+
+## Stage 7: Editing II: replies and scenes
+
+- **A new scene is `=== name ===` then `-> END`** (chosen by the writer): inkjs rejects an empty knot.
+- **New scenes go right after the originating scene's own lines** (before the comments that introduce the next scene). Without an origin they go before the layout block, else at the end of the file. A blank line separates them from their neighbours. Two scenes made from the same scene end up newest-first in the file; the canvas doesn't depend on file order.
+- **Scene names** come from the text typed (`Check the roof` → `check_the_roof`), made unique against scenes and variables (`_2`, `_3`, …). A name starting with a digit gets a `scene_` prefix.
+- **Rename updates** diverts and visit-count references in expressions (conditions, `~` lines, `{…}` in text, VAR/CONST values) and the layout block's `@pos`/`@root` lines. It never touches message text, strings, comments, raw Ink, or a same-named label or variable (a `{hub}` inside a scene with a `(hub)` label stays).
+- **Force delete** (after the writer confirms) clears every link to the scene: a `-> scene` line is removed; if it is the only line of a condition branch, it becomes `-> END` (inkjs rejects an empty branch); a reply's or message's inline divert is removed; a `{c: -> scene}` line is removed. Visit-count references in conditions stay and show as problems.
+- **Duplicate** copies the scene's own lines with the new header; diverts inside it (also to itself) are kept as they are.
+- **Dropping on the canvas pins the other cards**, as the first card move does (stage 5): the new scene's `@pos` and the current position of every card without one are saved, so nothing jumps.
+- **New reply markers** copy the sibling replies' markers (`+`, `*`, `* *`); without siblings, depth n is written `*` × n (`**`).
+- **Where a reply can be added:** before another reply, a rejoin point or the end of its block, and not after a line that leaves the scene. **Before a block's final `-> x` line, the new reply takes it over** (`* [New reply] -> x`): in Ink that line would become the reply's body anyway, and it lets a new scene (`-> END`) get replies.
+- **Labels:** bracketed labels stay bracketed and plain labels stay plain; a mixed label (`a [b] c`) or one with `{…}` is edited as Ink text.
+- **Adding a message to a reply that jumps** (`* [x] -> y`) moves the jump to a `-> y` line after the new message, so the message is shown before going on.
+- **"Goes to" for a reply** writes the divert where the reply already has one (inline or the last line of its body), else inline on the reply line when it has no body, else as the last line of the body. "Continues below" removes it.
+- **Drop targets:** a drop counts as "on a card" by the card's box, or when it snaps to a card's "in" handle; snapping to another reply's handle doesn't count. A drop on empty canvas (or a link drawn over it) opens "New scene"; a drop on the controls, minimap or outside the canvas cancels.
+- **Selected link + Delete** clears that divert (same as "Continues below" / removing the divert line).
+- **Undoing a rename doesn't move the remembered condition tabs back** (they're a view preference, not part of the files).
+- **Create character stub** (TAG002 quick fix): `{id, name: Id, avatarColor, startsUnlocked: false}`, written in the file's own style. The colour is the first unused one from a fixed palette of eight.
+- **Insert menu entries appear only where they apply** (computed by dry-running the op): messages and statuses, Reply, Go to scene… and Ending….
+- **React Flow handle positions are re-read** for cards whose handle ids changed. Inserting or removing lines renumbers the items after them, and a card that kept its size would otherwise keep stale handles, so its links disappeared until it resized.
+- **Inspector fields show the stored value unless being edited**, rather than copying it into local state in an effect. The copy could arrive after a focus/select call (e.g. after R), which put the cursor at the end.

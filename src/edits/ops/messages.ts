@@ -5,7 +5,7 @@
  */
 import { tagSpec } from '../../format/contract';
 import type { CstNode, GatherNode, NodeId } from '../../syntax';
-import { escapeText, tagText, unescapeText } from '../format';
+import { eolLength, escapeText, tagText, unescapeText } from '../format';
 import type { TextPatch } from '../patch';
 import { EditContext, isItemNode, isPlainItem, tail } from './context';
 import { addTagPatches, orderTags, setTagPatches } from './tags';
@@ -19,7 +19,17 @@ export type ItemAnchor =
 export type NewItem =
   /** `tags` are tag bodies (`delay:5m`); `from` is written first. */
   | { kind: 'message'; text: string; from?: string; tags?: string[] }
-  | { kind: 'tags'; tags: string[] };
+  | { kind: 'tags'; tags: string[] }
+  /** `-> target` (a scene, END or DONE). */
+  | { kind: 'divert'; target: string }
+  /** `{condition: -> target}`; the condition is written as Ink. */
+  | { kind: 'condDivert'; condition: string; target: string }
+  /** `# ending:<id>` then `-> END`. */
+  | { kind: 'ending'; ending: string };
+
+/** Items that leave the scene: nothing may follow them in their container. */
+const LEAVES = new Set<NewItem['kind']>(['divert', 'ending']);
+const isTargetName = (t: string) => /^(?:[A-Za-z_]\w*)(?:\.[A-Za-z_]\w*)*$/.test(t);
 
 export interface OpResult {
   patches: TextPatch[];
@@ -95,7 +105,32 @@ export function setSender(ctx: EditContext, cstId: NodeId, contact: string): OpR
 
 // ─── Adding ───────────────────────────────────────────────────────────────────
 
-function newLine(ctx: EditContext, indent: string, item: NewItem): string | undefined {
+function newLines(ctx: EditContext, indent: string, item: NewItem): string[] | undefined {
+  switch (item.kind) {
+    case 'divert':
+      return isTargetName(item.target) ? [`${indent}-> ${item.target}`] : undefined;
+    case 'condDivert': {
+      const cond = item.condition.replace(/\r\n|\r|\n/g, ' ').trim();
+      if (!cond || !isTargetName(item.target)) return undefined;
+      return [`${indent}{${cond}: -> ${item.target}}`];
+    }
+    case 'ending': {
+      const id = item.ending.trim();
+      if (!/^[^\s#:]+$/.test(id)) return undefined;
+      return [`${indent}#${ctx.tagStyle.after}ending:${id}`, `${indent}-> END`];
+    }
+    default: {
+      const line = newLine(ctx, indent, item);
+      return line === undefined ? undefined : [line];
+    }
+  }
+}
+
+function newLine(
+  ctx: EditContext,
+  indent: string,
+  item: Extract<NewItem, { kind: 'message' | 'tags' }>,
+): string | undefined {
   if (item.kind === 'tags') {
     if (item.tags.length === 0) return undefined;
     const [first, ...rest] = orderTags(item.tags);
@@ -179,13 +214,51 @@ function insertionPoint(
   return { at: last.span.end, indent: ctx.indent(last) };
 }
 
+/** The container an item inserted at `anchor` goes into, and the item after it. */
+function insertionPlace(
+  ctx: EditContext,
+  anchor: ItemAnchor,
+): { container?: CstNode; next?: CstNode } {
+  if ('cstId' in anchor) {
+    const n = ctx.node(anchor.cstId);
+    if (!n) return {};
+    const { items, index } = ctx.siblings(n);
+    return { container: ctx.parent(n.id), next: anchor.where === 'before' ? n : items[index + 1] };
+  }
+  const c = ctx.node(anchor.container);
+  if (!c) return {};
+  return { container: c, next: anchor.where === 'start' ? ctx.items(c)[0] : undefined };
+}
+
 export function addItem(ctx: EditContext, anchor: ItemAnchor, item: NewItem): OpResult {
   const point = insertionPoint(ctx, anchor);
   if (!point) return NONE;
-  const line = newLine(ctx, point.indent, item);
-  if (line === undefined) return NONE;
-  const { patch, first } = ctx.insertLines(point.at, [line]);
-  return { patches: [patch], select: first + point.indent.length };
+  const { container, next } = insertionPlace(ctx, anchor);
+  // A divert or ending leaves the scene: only replies' rejoin points may follow.
+  if (LEAVES.has(item.kind) && next && next.kind !== 'Gather') return NONE;
+  const lines = newLines(ctx, point.indent, item);
+  if (lines === undefined) return NONE;
+  const select = (first: number) => first + point.indent.length;
+  // A reply that jumps on its own line (`* [x] -> y`) would jump before the
+  // new line: the jump moves to the end of its body (`* [x]` / text / `-> y`).
+  if (container?.kind === 'Choice' && container.head.divert && !LEAVES.has(item.kind)) {
+    const d = container.head.divert;
+    let start = d.span.start;
+    while (start > 0 && (ctx.src[start - 1] === ' ' || ctx.src[start - 1] === '\t')) start--;
+    const remove: TextPatch = { file: 'ink', start, end: d.span.end, text: '' };
+    const body = ctx.items(container);
+    const bodyEnd = body.length ? ctx.ownEnd(body.at(-1)!) : container.head.span.end;
+    const divertLine = point.indent + ctx.text(d);
+    if (point.at === bodyEnd) {
+      const { patch, first } = ctx.insertLines(point.at, [...lines, divertLine]);
+      return { patches: [remove, patch], select: select(first) };
+    }
+    const { patch, first } = ctx.insertLines(point.at, lines);
+    const { patch: tailPatch } = ctx.insertLines(bodyEnd, [divertLine]);
+    return { patches: [remove, patch, tailPatch], select: select(first) };
+  }
+  const { patch, first } = ctx.insertLines(point.at, lines);
+  return { patches: [patch], select: select(first) };
 }
 
 // ─── Deleting and moving ──────────────────────────────────────────────────────
@@ -202,7 +275,7 @@ export function deleteItem(ctx: EditContext, cstId: NodeId): OpResult {
     const end = parts.at(-1)!.span.end;
     return { patches: [{ file: 'ink', start, end, text: '' }], select: n.span.start };
   }
-  if (!isPlainItem(n)) return NONE;
+  if (!isPlainItem(n) && n.kind !== 'Choice') return NONE;
   const { items, index } = ctx.siblings(n);
   // Ink rejects an empty `- …:` branch, and a block with nothing in it. Only
   // the first branch of a block with other branches may be empty.
@@ -215,20 +288,31 @@ export function deleteItem(ctx: EditContext, cstId: NodeId): OpResult {
   }
   const prev = items[index - 1];
   const next = items[index + 1];
-  const patch = ctx.deleteLines(n);
+  // A reply goes with its body, but not with trailing comments (they usually
+  // introduce what follows).
+  const patch =
+    n.kind === 'Choice' ? ctx.deleteRange(n.span.start, ctx.ownEnd(n)) : ctx.deleteLines(n);
   const select = prev ? prev.span.start : next ? patch.start : undefined;
   return { patches: [patch], ...(select !== undefined ? { select } : {}) };
 }
 
 export function moveItem(ctx: EditContext, cstId: NodeId, dir: -1 | 1): OpResult {
   const n = ctx.node(cstId);
-  if (!n || !isPlainItem(n)) return NONE;
+  if (!n) return NONE;
   const { items, index } = ctx.siblings(n);
   const other = items[index + dir];
-  if (!other || !isPlainItem(other)) return NONE;
+  if (!other) return NONE;
+  // Lines swap with lines, and replies (with their bodies) with replies.
+  const ok =
+    (isPlainItem(n) && isPlainItem(other)) || (n.kind === 'Choice' && other.kind === 'Choice');
+  if (!ok) return NONE;
   const [a, b] = dir < 0 ? [other, n] : [n, other];
-  const aEnd = ctx.contentEnd(a);
-  const bEnd = ctx.contentEnd(b);
+  const end = (x: CstNode) => {
+    const own = ctx.ownEnd(x);
+    return own - eolLength(ctx.src.slice(x.span.start, own));
+  };
+  const aEnd = end(a);
+  const bEnd = end(b);
   const aText = ctx.src.slice(a.span.start, aEnd);
   const bText = ctx.src.slice(b.span.start, bEnd);
   const patches: TextPatch[] = [
@@ -319,6 +403,10 @@ export function mergeMessage(ctx: EditContext, cstId: NodeId): OpResult {
 // ─── Queries for the UI ───────────────────────────────────────────────────────
 
 /** Whether a new line can be inserted at `anchor`. */
+/** Whether `item` can be added at `anchor` (dry run). */
+export const canAddItem = (ctx: EditContext, anchor: ItemAnchor, item: NewItem): boolean =>
+  addItem(ctx, anchor, item).patches.length > 0;
+
 export const canInsertAt = (ctx: EditContext, anchor: ItemAnchor): boolean =>
   insertionPoint(ctx, anchor) !== undefined;
 

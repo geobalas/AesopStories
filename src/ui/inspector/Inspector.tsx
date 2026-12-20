@@ -2,13 +2,15 @@
  * The inspector (docs/UI_SPEC.md §6): a form for the selected item, or the
  * story summary and view settings when nothing is selected.
  */
-import { useMemo, useRef } from 'react';
+import { useRef } from 'react';
 import { messageEditText } from '../../edits';
 import type { Character } from '../../format/files';
 import type { Item, MessageItem, TagLineItem } from '../../semantics';
 import { defaultSender, editContextOf, findItem } from '../../state/editing';
 import { useStore, type ViewSettings } from '../../state/store';
 import { useProblems } from '../panels/useProblems';
+import { ItemActions } from './actions';
+import { DivertForm, ReplyForm, SceneForm } from './flowForms';
 import { ContactSelect, DurationField, TextField } from './fields';
 import { run, selectedItem, setNamedTag } from './model';
 import { TagList } from './TagList';
@@ -19,40 +21,6 @@ let mergeSeq = 0;
 
 function useCharacters(): Character[] {
   return useStore((s) => (s.derived?.characters.ok ? s.derived.characters.value : NO_CHARS));
-}
-
-function ItemActions() {
-  const id = useStore((s) => s.selection?.cstId);
-  const dispatch = useStore((s) => s.dispatch);
-  if (id === undefined) return null;
-  return (
-    <div className="actions">
-      <button
-        type="button"
-        className="btn small"
-        title="Alt+↑"
-        onClick={() => dispatch({ type: 'moveItem', cstId: id, dir: -1 })}
-      >
-        ↑ Move up
-      </button>
-      <button
-        type="button"
-        className="btn small"
-        title="Alt+↓"
-        onClick={() => dispatch({ type: 'moveItem', cstId: id, dir: 1 })}
-      >
-        ↓ Move down
-      </button>
-      <button
-        type="button"
-        className="btn small danger"
-        title="Delete"
-        onClick={() => dispatch({ type: 'deleteItem', cstId: id })}
-      >
-        Delete
-      </button>
-    </div>
-  );
 }
 
 function MessageText({ item }: { item: MessageItem }) {
@@ -265,35 +233,6 @@ function OtherForm({ item }: { item: Item }) {
   );
 }
 
-function SceneForm({ knot }: { knot: string }) {
-  const derived = useStore((s) => s.derived);
-  const info = useMemo(() => {
-    const k = derived?.analysis.story.knots.find((x) => x.name === knot);
-    let messages = 0;
-    const count = (items: Item[]) =>
-      items.forEach((it) => {
-        if (it.t === 'message') messages++;
-        if (it.t === 'choice') count(it.body);
-        if (it.t === 'cond') it.branches.forEach((b) => count(b.body));
-      });
-    if (k) {
-      count(k.body);
-      k.stitches.forEach((st) => count(st.body));
-    }
-    return { exists: !!k, messages };
-  }, [derived, knot]);
-  if (!info.exists) return null;
-  return (
-    <div className="form">
-      <h3>Scene</h3>
-      <div className="scene-name">{knot}</div>
-      <p className="muted">
-        {info.messages} message{info.messages === 1 ? '' : 's'}
-      </p>
-    </div>
-  );
-}
-
 const VIEW_TOGGLES: Array<{ key: keyof ViewSettings; label: string }> = [
   { key: 'compact', label: 'Compact cards' },
   { key: 'showLogic', label: 'Show logic chips' },
@@ -398,6 +337,8 @@ export function Inspector() {
   if (!selection) body = <Summary />;
   else if (item?.t === 'message') body = <MessageForm item={item} />;
   else if (item?.t === 'tagline') body = <TagLineForm item={item} knot={selection.knot} />;
+  else if (item?.t === 'choice') body = <ReplyForm item={item} knot={selection.knot} />;
+  else if (item?.t === 'divert') body = <DivertForm item={item} />;
   else if (item) body = <OtherForm item={item} />;
   else body = <SceneForm knot={selection.knot} />;
   return (

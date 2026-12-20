@@ -251,7 +251,13 @@ describe('deleteItem', () => {
     expect(run(S, (f) => ({ type: 'deleteItem', cstId: f.item('Fine.') })).ink).toBe(
       S.replace('- (rest) Fine. # from:sam', '- (rest)'),
     );
-    expect(run(S, (f) => ({ type: 'deleteItem', cstId: f.item('* [Go]') })).changed).toBe(false);
+    // Since stage 7 a reply can be deleted, with its body.
+    expect(run(S, (f) => ({ type: 'deleteItem', cstId: f.item('* [Go]') })).ink).toBe(
+      S.replace(
+        "* [Go]\n    Okay. # from:sam\n    Let's go. # from:sam # busy:sam:packing:10m\n    -> b\n",
+        '',
+      ),
+    );
   });
 
   it("won't empty a '- …:' branch (Ink rejects it), but may empty the first branch", () => {

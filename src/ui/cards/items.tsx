@@ -29,7 +29,7 @@ function SourceHandle({ id }: { id?: string }) {
       position={Position.Right}
       id={id}
       className="item-handle"
-      isConnectable={false}
+      title="Drag to a scene, or to empty space for a new scene"
     />
   );
 }
@@ -181,6 +181,7 @@ function Reply({ item }: { item: ReplyView }) {
         <Chips chips={item.chips} />
         <SourceHandle id={item.handle} />
       </div>
+      <ReplyDraft item={item} />
       {item.body.length > 0 ? (
         expanded ? (
           <div className="reply-body">
@@ -190,6 +191,23 @@ function Reply({ item }: { item: ReplyView }) {
           <CollapsedBody item={item} />
         )
       ) : null}
+    </div>
+  );
+}
+
+/** A draft at the start of a reply's body (its first inline message). */
+function ReplyDraft({ item }: { item: ReplyView }) {
+  const draft = useStore((s) =>
+    s.editing?.mode === 'draft' &&
+    'container' in s.editing.anchor &&
+    s.editing.anchor.container === item.cstId
+      ? s.editing
+      : undefined,
+  );
+  if (!draft) return null;
+  return (
+    <div className="reply-body">
+      <DraftEditor anchor={draft.anchor} {...(draft.from ? { from: draft.from } : {})} />
     </div>
   );
 }

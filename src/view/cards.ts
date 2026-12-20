@@ -172,6 +172,8 @@ export interface EdgeView {
   crossLane: boolean;
   /** Color for cross-lane and unlock edges (the target lane's color). */
   color?: string;
+  /** The line or reply the divert is written on (to clear it); none for unlock edges. */
+  divertItem?: number;
 }
 
 /** Where a handle sits inside condition tabs: outermost first. */
@@ -251,9 +253,12 @@ class CardBuilder {
     },
   ) {}
 
-  /** Claims a handle for an item that has outgoing edges (once per card). */
-  private handle(cstId: number): string | undefined {
-    if (!this.ctx.edgesFrom.has(cstId)) return undefined;
+  /**
+   * Claims a handle for an item that has outgoing edges (once per card).
+   * Replies always get one, so they can be wired by dragging.
+   */
+  private handle(cstId: number, always = false): string | undefined {
+    if (!always && !this.ctx.edgesFrom.has(cstId)) return undefined;
     const id = handleId(cstId);
     if (this.handles.has(id)) return undefined;
     this.handles.add(id);
@@ -396,7 +401,7 @@ class CardBuilder {
       target,
       body: this.items(body, c.cstId),
       chips: this.chips(c.tags, key),
-      handle: this.handle(c.cstId),
+      handle: this.handle(c.cstId, true),
     };
   }
 
@@ -638,6 +643,7 @@ export function buildView(input: ViewInput): StoryView {
         back: e.backEdge,
         crossLane: e.crossLane,
         color: e.crossLane || e.kind === 'unlock' ? laneColor(laneId(e.to)) : undefined,
+        ...(e.divertItem !== undefined ? { divertItem: e.divertItem } : {}),
       };
     });
 

@@ -22,6 +22,8 @@ export interface Edge {
   from: string;
   /** The choice that owns the divert, or the item itself. */
   fromItem: NodeId;
+  /** The line (or reply) the divert is written on; undefined for unlock edges. */
+  divertItem?: NodeId;
   /** Target knot, `END`, `DONE`, or the unresolved name when `missing`. */
   to: string;
   kind: EdgeKind;
@@ -75,6 +77,7 @@ function collectEdges(story: Story, roots: ResolvedRoot[], knots: Set<string>): 
       fromItem: NodeId,
       kind: EdgeKind,
       conds: string[],
+      divertItem: NodeId,
       choiceCondition?: string,
     ) => {
       let to: string;
@@ -85,6 +88,7 @@ function collectEdges(story: Story, roots: ResolvedRoot[], knots: Set<string>): 
       out.push({
         from: knot.name,
         fromItem,
+        divertItem,
         to,
         kind,
         conditional: conds.length > 0,
@@ -120,17 +124,19 @@ function collectEdges(story: Story, roots: ResolvedRoot[], knots: Set<string>): 
         switch (it.t) {
           case 'message':
             unlockEdges(it.tags, it.cstId, conds);
-            if (it.divert) divertEdge(it.divert, owner ?? it.cstId, kind, conds);
+            if (it.divert) divertEdge(it.divert, owner ?? it.cstId, kind, conds, it.cstId);
             break;
           case 'tagline':
             unlockEdges(it.tags, it.cstId, conds);
             break;
           case 'divert':
-            divertEdge(it.target, owner ?? it.cstId, kind, conds);
+            divertEdge(it.target, owner ?? it.cstId, kind, conds, it.cstId);
             break;
           case 'choice':
             unlockEdges(it.tags, it.cstId, conds);
-            if (it.divert) divertEdge(it.divert, it.cstId, 'choice', [], it.condition?.text);
+            if (it.divert) {
+              divertEdge(it.divert, it.cstId, 'choice', [], it.cstId, it.condition?.text);
+            }
             walk(it.body, it.cstId, []);
             break;
           case 'cond':

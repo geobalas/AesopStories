@@ -5,6 +5,7 @@ import type { CardView, ItemView } from '../../view/cards';
 import type { CardNode } from '../../view/flow';
 import { ProblemsByKnotContext } from '../panels/useProblems';
 import { CardContext } from './CardContext';
+import { CardMenu } from './CardMenu';
 import { insertAt } from './insert';
 import { ItemList } from './items';
 
@@ -90,6 +91,7 @@ export const SceneCard = memo(function SceneCard({ id, data }: NodeProps<CardNod
               ↻ {card.cycleVariants} variants
             </span>
           ) : null}
+          <CardMenu name={card.name} />
         </div>
         <div className="card-body">
           {card.items.length > 0 ? (

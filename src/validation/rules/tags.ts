@@ -1,7 +1,8 @@
 /** TAG001–TAG007: the game's tag contract (src/format/contract.ts). */
-import { tagSpec, type ArgKind } from '../../format/contract';
+import { CONTACT_ID_RE, tagSpec, type ArgKind } from '../../format/contract';
 import type { Item, Tag } from '../../semantics';
 import type { Ctx } from '../context';
+import type { QuickFix } from '../types';
 
 const tagsOf = (item: Item): Tag[] =>
   item.t === 'message' || item.t === 'tagline' || item.t === 'choice' ? item.tags : [];
@@ -107,7 +108,13 @@ export function tagRules(ctx: Ctx): void {
       }
       const verdict = classifyTag(t);
       if (verdict?.rule === 'TAG002') {
-        ctx.add('TAG002', 'error', unknownContact(verdict.value), loc);
+        ctx.add(
+          'TAG002',
+          'error',
+          unknownContact(verdict.value),
+          loc,
+          createCharacter(ctx, verdict.value),
+        );
       } else if (verdict?.rule === 'TAG004') {
         ctx.add(
           'TAG004',
@@ -129,7 +136,7 @@ export function tagRules(ctx: Ctx): void {
         variant.args.forEach((kind, i) => {
           const value = t.args[i] ?? '';
           if (kind === 'contact' && ctx.contactIds && !ctx.contactIds.has(value)) {
-            ctx.add('TAG002', 'error', unknownContact(value), loc);
+            ctx.add('TAG002', 'error', unknownContact(value), loc, createCharacter(ctx, value));
           }
           if (kind === 'ending' && ctx.endingIds && !ctx.endingIds.has(value)) {
             ctx.add(
@@ -144,4 +151,10 @@ export function tagRules(ctx: Ctx): void {
     }
     prev = item;
   }
+}
+
+/** TAG002 quick fix: a stub character with the missing id (when characters.json is readable). */
+function createCharacter(ctx: Ctx, id: string): QuickFix[] | undefined {
+  if (!ctx.contacts || !CONTACT_ID_RE.test(id)) return undefined;
+  return [{ label: 'Create character', op: { type: 'addCharacter', id } }];
 }

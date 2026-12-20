@@ -9,16 +9,22 @@ import {
   useNodesState,
   useNodesInitialized,
   useReactFlow,
+  useUpdateNodeInternals,
   type EdgeTypes,
+  type FinalConnectionState,
   type NodeTypes,
+  type ReactFlowInstance,
 } from '@xyflow/react';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { canInsertAt, slugify } from '../../edits';
 import { layoutInWorker } from '../../layout/elkClient';
 import { estimateCardSize } from '../../layout/sizes';
-import { findItem } from '../../state/editing';
+import { editContextOf, findItem } from '../../state/editing';
 import { useStore } from '../../state/store';
 import { buildFlow, type StoryFlowEdge, type StoryFlowNode } from '../../view/flow';
+import { insertAt } from '../cards/insert';
 import { SceneCard } from '../cards/SceneCard';
+import { NewScenePopover, type NewSceneRequest } from './NewScenePopover';
 import { FocusSceneContext } from './focus';
 import { LaneNode } from './LaneNode';
 import { StoryEdge } from './StoryEdge';
@@ -93,7 +99,7 @@ function Flow() {
   }, [layout.view, layout.result, current, savedNow, sizes, compact, backEdges, condTabs]);
 
   const [nodes, setNodes, onNodesChange] = useNodesState<StoryFlowNode>([]);
-  const [edges, setEdges] = useEdgesState<StoryFlowEdge>([]);
+  const [edges, setEdges, onEdgesChange] = useEdgesState<StoryFlowEdge>([]);
   // Before paint, so a new draft or editor exists before the next key press.
   // Rebuilt nodes keep their last measured size: React Flow hides a node it
   // hasn't measured, and a hidden card's text box doesn't take typing.
@@ -110,6 +116,30 @@ function Flow() {
   );
   useLayoutEffect(() => setEdges(flow.edges), [flow.edges, setEdges]);
 
+  // React Flow caches each card's handle positions until the card resizes.
+  // Inserting or removing lines renumbers the items after them, so a card can
+  // keep its size while its handle ids change: re-read those cards' handles.
+  const updateNodeInternals = useUpdateNodeInternals();
+  const handleSigs = useRef(new Map<string, string>());
+  useLayoutEffect(() => {
+    const sigs = new Map<string, string[]>();
+    for (const e of flow.edges) {
+      const list = sigs.get(e.source);
+      const h = e.sourceHandle ?? '';
+      if (list) list.push(h);
+      else sigs.set(e.source, [h]);
+    }
+    const changed: string[] = [];
+    const next = new Map<string, string>();
+    for (const [id, hs] of sigs) {
+      const sig = hs.join(' ');
+      next.set(id, sig);
+      if (handleSigs.current.get(id) !== sig) changed.push(id);
+    }
+    handleSigs.current = next;
+    if (changed.length > 0) updateNodeInternals(changed);
+  }, [flow.edges, updateNodeInternals]);
+
   // Fit once per opened story, after React Flow has measured the cards.
   const initialized = useNodesInitialized();
   useEffect(() => {
@@ -123,18 +153,11 @@ function Flow() {
   // pinned where they are at the same time, so nothing else moves.
   const onNodeDragStop = useCallback(
     (_e: unknown, _node: StoryFlowNode, dragged: StoryFlowNode[]) => {
-      const saved = useStore.getState().derived?.analysis.story.layout.positions;
       const movedIds = new Set(dragged.filter((n) => n.type === 'card').map((n) => n.id));
       if (movedIds.size === 0) return;
       const cards = rf.getNodes().filter((n) => n.type === 'card');
-      const at = (n: StoryFlowNode) => ({
-        knot: n.id,
-        x: Math.round(n.position.x),
-        y: Math.round(n.position.y),
-      });
-      const moves = cards.filter((n) => movedIds.has(n.id)).map(at);
-      const pin = cards.filter((n) => !movedIds.has(n.id) && !saved?.has(n.id)).map(at);
-      useStore.getState().dispatch({ type: 'moveCards', moves, pin });
+      const moves = cards.filter((n) => movedIds.has(n.id)).map(cardAt);
+      useStore.getState().dispatch({ type: 'moveCards', moves, pin: unpinned(rf, movedIds) });
     },
     [rf],
   );
@@ -176,7 +199,47 @@ function Flow() {
   }, [focus, focusScene]);
   const selection = useStore((s) => s.selection);
   const select = useStore((s) => s.select);
-  useItemKeys();
+  const [newScene, setNewScene] = useState<NewSceneRequest | null>(null);
+  useItemKeys(rf, setNewScene);
+
+  // Dragging from a reply's (or divert's) handle: onto a card sets where it
+  // goes; onto empty canvas opens the "New scene" popover there.
+  const onConnectEnd = useCallback(
+    (event: MouseEvent | TouchEvent, state: FinalConnectionState) => {
+      const handle = state.fromHandle?.id;
+      if (!handle || !/^h\d+$/.test(handle)) return;
+      const cstId = Number(handle.slice(1));
+      const point = 'changedTouches' in event ? event.changedTouches[0] : event;
+      if (!point) return;
+      const st = useStore.getState();
+      const flowPoint = rf.screenToFlowPosition({ x: point.clientX, y: point.clientY });
+      // Snapping counts only onto a card's "in" handle (not another reply's).
+      const snapped =
+        state.toNode?.type === 'card' && state.toHandle?.type === 'target'
+          ? state.toNode.id
+          : undefined;
+      const target = snapped ?? cardAtPoint(rf, flowPoint)?.id;
+      if (target) {
+        st.dispatch({ type: 'setTarget', cstId, target });
+        return;
+      }
+      const under = document.elementFromPoint(point.clientX, point.clientY);
+      // Empty canvas (or a link drawn over it) opens "New scene"; a drop on the
+      // controls, the minimap or outside the canvas cancels.
+      if (!under?.closest('.react-flow__pane, .react-flow__edges, .react-flow__edge')) return;
+      const item = st.derived ? findItem(st.derived.analysis.story, cstId) : undefined;
+      const label = item?.t === 'choice' ? item.label : '';
+      setNewScene({
+        screen: { x: point.clientX, y: point.clientY },
+        pos: flowPoint,
+        suggested: slugify(label),
+        ...(state.fromNode ? { after: state.fromNode.id } : {}),
+        wire: cstId,
+        pin: unpinned(rf),
+      });
+    },
+    [rf],
+  );
 
   return (
     <FocusSceneContext.Provider value={focusScene}>
@@ -188,12 +251,16 @@ function Flow() {
         nodes={nodes}
         edges={edges}
         onNodesChange={onNodesChange}
+        onEdgesChange={onEdgesChange}
         onNodeDragStop={onNodeDragStop}
         onPaneClick={() => select(null)}
+        onEdgeClick={() => select(null)}
+        onConnectEnd={onConnectEnd}
+        connectionRadius={24}
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
         defaultEdgeOptions={defaultEdgeOptions}
-        nodesConnectable={false}
+        nodesConnectable
         deleteKeyCode={null}
         zoomOnDoubleClick={false}
         edgesFocusable={false}
@@ -217,8 +284,40 @@ function Flow() {
       {layout.status === 'error' ? (
         <div className="status">Layout failed: {layout.error}</div>
       ) : null}
+      {newScene ? <NewScenePopover request={newScene} onClose={() => setNewScene(null)} /> : null}
     </FocusSceneContext.Provider>
   );
+}
+
+/**
+ * The card under a canvas point, by its box (so links drawn over it don't
+ * matter). Cards sit inside lane nodes, so this uses absolute positions.
+ */
+function cardAtPoint(
+  rf: ReactFlowInstance<StoryFlowNode, StoryFlowEdge>,
+  p: { x: number; y: number },
+): StoryFlowNode | undefined {
+  return rf
+    .getIntersectingNodes({ x: p.x, y: p.y, width: 1, height: 1 }, true)
+    .find((n) => n.type === 'card');
+}
+
+const cardAt = (n: StoryFlowNode) => ({
+  knot: n.id,
+  x: Math.round(n.position.x),
+  y: Math.round(n.position.y),
+});
+
+/** Where the cards without a saved position are now (except `skip`). */
+function unpinned(
+  rf: ReactFlowInstance<StoryFlowNode, StoryFlowEdge>,
+  skip: ReadonlySet<string> = new Set(),
+) {
+  const saved = useStore.getState().derived?.analysis.story.layout.positions;
+  return rf
+    .getNodes()
+    .filter((n) => n.type === 'card' && !skip.has(n.id) && !saved?.has(n.id))
+    .map(cardAt);
 }
 
 const isTyping = (t: EventTarget | null) =>
@@ -226,10 +325,14 @@ const isTyping = (t: EventTarget | null) =>
   (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName));
 
 /**
- * Keys for the selected item (UI_SPEC §11): Enter edits a message, Delete
- * removes the item, Alt+↑/↓ moves it, Esc clears the selection.
+ * Keys (UI_SPEC §11): Enter edits a message, Delete removes the item (or the
+ * selected link), Alt+↑/↓ moves it, Esc clears the selection, M / R / W insert
+ * a message / reply / wait after the selection, N opens "New scene".
  */
-function useItemKeys() {
+function useItemKeys(
+  rf: ReactFlowInstance<StoryFlowNode, StoryFlowEdge>,
+  openNewScene: (r: NewSceneRequest) => void,
+) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (isTyping(e.target) || e.metaKey || e.ctrlKey) return;
@@ -237,6 +340,48 @@ function useItemKeys() {
       const sel = st.selection;
       if (e.key === 'Escape') {
         if (sel) st.select(null);
+        return;
+      }
+      const edge = rf.getEdges().find((x) => x.selected);
+      if (edge && !sel && (e.key === 'Delete' || e.key === 'Backspace')) {
+        const id = edge.data?.view.divertItem;
+        e.preventDefault();
+        if (id !== undefined) st.dispatch({ type: 'clearTarget', cstId: id });
+        return;
+      }
+      if (e.altKey) {
+        // only Alt+↑/↓ below
+      } else if (e.key === 'n' || e.key === 'N') {
+        const box = document.querySelector('.canvas')?.getBoundingClientRect();
+        if (!box) return;
+        e.preventDefault();
+        const screen = { x: box.x + box.width / 2 - 120, y: box.y + box.height / 2 - 40 };
+        openNewScene({
+          screen,
+          pos: rf.screenToFlowPosition({ x: box.x + box.width / 2, y: box.y + box.height / 2 }),
+          suggested: 'new_scene',
+          ...(sel ? { after: sel.knot } : {}),
+          pin: unpinned(rf),
+        });
+        return;
+      } else if (sel && st.derived && ['m', 'M', 'r', 'R', 'w', 'W'].includes(e.key)) {
+        const knotId = st.derived.analysis.story.knots.find((k) => k.name === sel.knot)?.cstId;
+        const anchor =
+          sel.cstId !== undefined
+            ? { cstId: sel.cstId, where: 'after' as const }
+            : knotId !== undefined
+              ? { container: knotId, where: 'end' as const }
+              : undefined;
+        if (!anchor) return;
+        e.preventDefault();
+        const key = e.key.toLowerCase();
+        if (key === 'r') {
+          if (st.dispatch({ type: 'addReply', at: anchor, reply: { label: 'New reply' } })) {
+            st.requestFocus('reply-label');
+          }
+        } else if (canInsertAt(editContextOf(st.derived), anchor)) {
+          insertAt(sel.knot, anchor, key === 'm' ? 'message' : 'wait');
+        }
         return;
       }
       if (!sel || sel.cstId === undefined || !st.derived) return;
@@ -257,7 +402,7 @@ function useItemKeys() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [rf, openNewScene]);
 }
 
 export function Canvas() {

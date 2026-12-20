@@ -2,8 +2,8 @@
  * Insert-menu actions and draft anchors for cards. They only read the store and
  * dispatch EditOps.
  */
-import type { ItemAnchor } from '../../edits';
-import { defaultSender, findItem } from '../../state/editing';
+import { replyAnchorOf, type ItemAnchor } from '../../edits';
+import { defaultSender, editContextOf, findItem } from '../../state/editing';
 import { useStore } from '../../state/store';
 
 /** Whether a draft for this list goes at `anchor` (compared by value). */
@@ -45,4 +45,15 @@ export function insertAt(knot: string, anchor: ItemAnchor, choice: MenuChoice) {
   if (!contact) return;
   const body = choice === 'busy' ? `busy:${contact}:busy` : `${choice}:${contact}`;
   st.dispatch({ type: 'addItem', at: anchor, item: { kind: 'tags', tags: [body] } });
+}
+
+/** Adds a reply at `anchor` and puts the cursor in its label. */
+export function addReplyAt(anchor: ItemAnchor) {
+  const st = useStore.getState();
+  if (!st.derived) return;
+  const ra = replyAnchorOf(editContextOf(st.derived), anchor);
+  if (ra && st.dispatch({ type: 'addReply', at: ra, reply: { label: 'New reply' } })) {
+    st.setPanels({ inspectorOpen: true });
+    st.requestFocus('reply-label');
+  }
 }

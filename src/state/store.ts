@@ -22,6 +22,7 @@ import type { AdapterKind } from '../storage/adapter';
 import type { ExternalChange, SaveStatus } from '../storage/autosave';
 import type { Snapshot } from '../storage/history';
 import type { StoryView } from '../view/cards';
+import { tabsAfter } from './tabs';
 import { derive, type Derived } from '../view/derive';
 import { itemAtOffset } from '../view/select';
 
@@ -125,6 +126,8 @@ export interface AppState {
   /** Changes when the writer selects something (not when an edit re-finds the selection). */
   selectionKey: number;
   editing: Editing | null;
+  /** An inspector field to focus (scene name, reply label…); `seq` makes repeats count. */
+  focusRequest: { field: string; seq: number } | null;
   /** A request for the canvas to centre on something (n makes repeats distinct). */
   focus?: Selection & { n: number };
   panels: PanelState;
@@ -149,6 +152,7 @@ export interface AppState {
   select(selection: Selection | null, centre?: boolean): void;
   setPanels(patch: Partial<PanelState>): void;
   setEditing(editing: Editing | null): void;
+  requestFocus(field: string): void;
 }
 
 const VIEW_KEY = 'story-graph:view';
@@ -216,6 +220,7 @@ export const useStore = create<AppState>()((set, get) => ({
   selection: null,
   selectionKey: 0,
   editing: null,
+  focusRequest: null,
   panels: load(PANELS_KEY, DEFAULT_PANELS),
   condTabs: load<Record<string, number>>(TABS_KEY, {}),
   layout: { status: 'idle' },
@@ -273,6 +278,11 @@ export const useStore = create<AppState>()((set, get) => ({
       result.select ?? (old !== undefined ? mapOffset(old, result.patches) : undefined);
     const sel = reselect(nextDerived, offset);
     const editing = get().editing;
+    const condTabs = tabsAfter(get().condTabs, op);
+    if (condTabs) {
+      save(TABS_KEY, condTabs);
+      set({ condTabs });
+    }
     set({
       sources: next,
       derived: nextDerived,
@@ -350,6 +360,9 @@ export const useStore = create<AppState>()((set, get) => ({
   },
   setLayout(layout) {
     set({ layout });
+  },
+  requestFocus(field) {
+    set({ focusRequest: { field, seq: (get().focusRequest?.seq ?? 0) + 1 } });
   },
   setEditing(editing) {
     set({ editing });

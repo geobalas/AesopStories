@@ -2,10 +2,11 @@
  * Edit operations (CLAUDE.md §6.6): every writer action is an EditOp, turned
  * into text patches against the current sources by a pure function.
  */
-import type { Story } from '../../semantics';
-import type { DocumentNode, NodeId } from '../../syntax';
-import type { Sources, TextPatch } from '../patch';
-import { EditContext } from './context';
+import { buildStory, buildSymbolTable, type Story } from '../../semantics';
+import { parse, type DocumentNode, type NodeId } from '../../syntax';
+import { applyPatches, type FileKey, type Sources, type TextPatch } from '../patch';
+import { addCharacter } from './characters';
+import { EditContext, mapOffset } from './context';
 import { removeLayoutLinesPatches, setPositionsPatches, type CardMove } from './layout';
 import {
   addItem,
@@ -18,12 +19,28 @@ import {
   type ItemAnchor,
   type NewItem,
 } from './messages';
+import {
+  addReply,
+  clearTarget,
+  setReplyCondition,
+  setReplyLabel,
+  setTarget,
+  toggleSticky,
+  type NewReply,
+  type ReplyAnchor,
+} from './replies';
+import { createScene, deleteScene, duplicateScene, incomingRefs, renameScene } from './scenes';
 import { addTagPatches, removeTagPatches, setTagPatches } from './tags';
 
 export type { CardMove } from './layout';
 export type { ItemAnchor, NewItem } from './messages';
+export type { NewReply, ReplyAnchor } from './replies';
+export { choiceDivert, replyInsertionPoint } from './replies';
+export { incomingRefs, isInkName, knotRefs, slugify, takenNames, uniqueName } from './scenes';
+export { CHARACTER_COLORS, nameFromId } from './characters';
 export { EditContext, mapOffset } from './context';
-export { canInsertAt, messageEditText, neighbourItem, plainLineText } from './messages';
+export { canAddItem, canInsertAt, messageEditText, neighbourItem, plainLineText } from './messages';
+export { insertOptions, replyAnchorOf, type InsertOptions } from './insertOptions';
 export { orderTags } from './tags';
 
 export type EditOp =
@@ -50,7 +67,36 @@ export type EditOp =
   | { type: 'addTag'; cstId: NodeId; body: string }
   /** Change a tag's body (`cstId` is the tag's); empty removes it. */
   | { type: 'setTag'; cstId: NodeId; body: string }
-  | { type: 'removeTag'; cstId: NodeId };
+  | { type: 'removeTag'; cstId: NodeId }
+  /** Reply label; `ink` writes it as Ink (labels with `{…}` or mixed text). */
+  | { type: 'setReplyLabel'; cstId: NodeId; text: string; ink?: boolean }
+  /** "Disappears after use" ↔ "Always available". */
+  | { type: 'toggleSticky'; cstId: NodeId }
+  /** A reply's condition as Ink (empty removes it). */
+  | { type: 'setReplyCondition'; cstId: NodeId; condition: string }
+  /** Where a reply, divert line or line ending in a divert goes. */
+  | { type: 'setTarget'; cstId: NodeId; target: string }
+  | { type: 'clearTarget'; cstId: NodeId }
+  | { type: 'addReply'; at: ReplyAnchor; reply: NewReply }
+  /**
+   * A new scene after `after`. `wire` points that reply or divert at it, and
+   * `pos` saves its position (a drop on the canvas); `pin` saves the current
+   * position of cards that had none, so they stay put (as for `moveCards`).
+   */
+  | {
+      type: 'createScene';
+      name: string;
+      after?: string;
+      wire?: NodeId;
+      pos?: { x: number; y: number };
+      pin?: CardMove[];
+    }
+  | { type: 'renameScene'; from: string; to: string }
+  /** Refused while other scenes go to it, unless `force` (which clears those diverts). */
+  | { type: 'deleteScene'; name: string; force?: boolean }
+  | { type: 'duplicateScene'; name: string; newName: string }
+  /** A stub characters.json entry (TAG002 quick fix). */
+  | { type: 'addCharacter'; id: string };
 
 export interface EditResult {
   patches: TextPatch[];
@@ -65,6 +111,7 @@ export function computePatches(
   op: EditOp,
 ): EditResult {
   const ctx = () => new EditContext(sources.ink, cst, story);
+  const first: State = { sources, cst, story };
   switch (op.type) {
     case 'moveCards':
       return {
@@ -94,7 +141,139 @@ export function computePatches(
       return setTagPatches(ctx(), op.cstId, op.body);
     case 'removeTag':
       return removeTagPatches(ctx(), op.cstId);
+    case 'setReplyLabel':
+      return setReplyLabel(ctx(), op.cstId, op.text, op.ink);
+    case 'toggleSticky':
+      return toggleSticky(ctx(), op.cstId);
+    case 'setReplyCondition':
+      return setReplyCondition(ctx(), op.cstId, op.condition);
+    case 'setTarget':
+      return setTarget(ctx(), op.cstId, op.target);
+    case 'clearTarget':
+      return clearTarget(ctx(), op.cstId);
+    case 'addReply':
+      return addReply(ctx(), op.at, op.reply);
+    case 'createScene': {
+      const steps: Step[] = [];
+      if (op.wire !== undefined) steps.push((c) => setTarget(c, op.wire!, op.name));
+      steps.push({ run: (c) => createScene(c, op.name, op.after), select: true });
+      if (op.pos) {
+        const pos = op.pos;
+        steps.push({
+          run: (c) => ({
+            patches: setPositionsPatches(c.src, c.doc, c.story, [
+              ...(op.pin ?? []),
+              { knot: op.name, ...pos },
+            ]),
+          }),
+          optional: true,
+        });
+      }
+      return compose(first, steps);
+    }
+    case 'renameScene':
+      return renameScene(ctx(), op.from, op.to);
+    case 'deleteScene': {
+      if (!op.force) return deleteScene(ctx(), op.name);
+      return compose(first, [
+        { run: (c) => clearIncoming(c, op.name), optional: true, repeat: true },
+        { run: (c) => deleteScene(c, op.name, true), select: true },
+      ]);
+    }
+    case 'duplicateScene':
+      return duplicateScene(ctx(), op.name, op.newName);
+    case 'addCharacter':
+      return addCharacter(sources.characters, op.id);
   }
+}
+
+// ─── Composite ops ───────────────────────────────────────────────────────────
+
+interface State {
+  sources: Sources;
+  cst: DocumentNode;
+  story: Story;
+}
+
+type StepFn = (ctx: EditContext) => EditResult;
+/**
+ * One step of a composite op. A required step that changes nothing cancels
+ * the op; `repeat` runs a step until it changes nothing; `select` takes the
+ * selection from this step.
+ */
+type Step = StepFn | { run: StepFn; optional?: boolean; repeat?: boolean; select?: boolean };
+
+/**
+ * Runs steps one after another, re-parsing in between (so each step sees the
+ * text the previous one produced), and returns one minimal patch per file.
+ */
+function compose(start: State, steps: Step[]): EditResult {
+  let state = start;
+  let select: number | undefined;
+  for (const raw of steps) {
+    const step = typeof raw === 'function' ? { run: raw } : raw;
+    for (let round = 0; round < 200; round++) {
+      const r = step.run(new EditContext(state.sources.ink, state.cst, state.story));
+      if (r.patches.length === 0) {
+        if (round === 0 && !step.optional) return { patches: [] };
+        break;
+      }
+      const next = applyPatches(state.sources, r.patches);
+      if (select !== undefined) select = mapOffset(select, r.patches);
+      if (step.select && r.select !== undefined) select = r.select;
+      const cst = next.ink === state.sources.ink ? state.cst : parse(next.ink).cst;
+      const story =
+        next.ink === state.sources.ink
+          ? state.story
+          : buildStory(cst, next.ink, buildSymbolTable(cst));
+      state = { sources: next, cst, story };
+      if (!step.repeat) break;
+    }
+  }
+  const patches = (['ink', 'characters', 'endings'] as FileKey[]).flatMap((file) =>
+    diffPatch(file, start.sources[file], state.sources[file]),
+  );
+  return { patches, ...(select !== undefined ? { select } : {}) };
+}
+
+/** One patch replacing what differs between `a` and `b` (common prefix and suffix kept). */
+function diffPatch(file: FileKey, a: string, b: string): TextPatch[] {
+  if (a === b) return [];
+  let p = 0;
+  while (p < a.length && p < b.length && a[p] === b[p]) p++;
+  let s = 0;
+  while (s < a.length - p && s < b.length - p && a[a.length - 1 - s] === b[b.length - 1 - s]) s++;
+  return [{ file, start: p, end: a.length - s, text: b.slice(p, b.length - s) }];
+}
+
+/** Nodes that hold an inline divert as part of a line. */
+const LINE_HOLDERS = new Set(['ContentLine', 'Gather', 'ChoiceHead', 'CondOpen', 'CondBranchHead']);
+
+/**
+ * Clears one divert into `name` from another scene (force delete). A divert
+ * line that can't go (a branch's only line) is pointed at END instead.
+ */
+function clearIncoming(ctx: EditContext, name: string): EditResult {
+  const ref = incomingRefs(ctx, name).find((r) => r.kind === 'divert');
+  if (!ref?.node) return { patches: [] };
+  const n = ref.node;
+  if (n.kind === 'DivertLine') {
+    const r = clearTarget(ctx, n.id);
+    return r.patches.length ? r : setTarget(ctx, n.id, 'END');
+  }
+  if (n.kind !== 'InlineDivert') return { patches: [] };
+  // An inline divert: clear it through the line (or reply) that holds it.
+  let holder = ctx.parent(n.id);
+  while (holder && !LINE_HOLDERS.has(holder.kind)) holder = ctx.parent(holder.id);
+  if (holder?.kind === 'ChoiceHead') holder = ctx.parent(holder.id);
+  if (holder) {
+    const r = clearTarget(ctx, holder.id);
+    if (r.patches.length) return r;
+  }
+  // It can't go (e.g. `{cond: a -> x}` text): point it at END.
+  return {
+    patches: [{ file: 'ink', start: n.targetSpan.start, end: n.targetSpan.end, text: 'END' }],
+  };
 }
 
 const TAG_WORDS: Record<string, string> = {
@@ -124,7 +303,19 @@ export function describeOp(op: EditOp): string {
     case 'setSender':
       return 'Change sender';
     case 'addItem':
-      return op.item.kind === 'message' ? 'Add message' : `Add ${tagWord(op.item.tags[0] ?? '')}`;
+      switch (op.item.kind) {
+        case 'message':
+          return 'Add message';
+        case 'tags':
+          return `Add ${tagWord(op.item.tags[0] ?? '')}`;
+        case 'divert':
+          return 'Add go to scene';
+        case 'condDivert':
+          return 'Add conditional go to scene';
+        case 'ending':
+          return 'Add ending';
+      }
+      break;
     case 'deleteItem':
       return 'Delete';
     case 'moveItem':
@@ -139,5 +330,28 @@ export function describeOp(op: EditOp): string {
       return `Change ${tagWord(op.body)}`;
     case 'removeTag':
       return 'Remove tag';
+    case 'setReplyLabel':
+      return 'Edit reply';
+    case 'toggleSticky':
+      return 'Change reply';
+    case 'setReplyCondition':
+      return op.condition.trim() ? 'Change condition' : 'Remove condition';
+    case 'setTarget':
+      return 'Change where it goes';
+    case 'clearTarget':
+      return 'Remove link';
+    case 'addReply':
+      return 'Add reply';
+    case 'createScene':
+      return 'New scene';
+    case 'renameScene':
+      return 'Rename scene';
+    case 'deleteScene':
+      return 'Delete scene';
+    case 'duplicateScene':
+      return 'Duplicate scene';
+    case 'addCharacter':
+      return 'Add character';
   }
+  return 'Edit';
 }

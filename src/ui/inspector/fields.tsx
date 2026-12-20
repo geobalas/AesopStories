@@ -1,7 +1,7 @@
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { isDuration } from '../../format/duration';
 import type { Character } from '../../format/files';
-import { useField } from './useField';
+import { useField, useFocusRequest } from './useField';
 
 const DURATION_PRESETS = ['10s', '1m', '5m', '10m', '1h'];
 
@@ -13,6 +13,7 @@ export function TextField({
   placeholder,
   testId,
   hint,
+  focusName,
 }: {
   label: string;
   value: string;
@@ -20,14 +21,18 @@ export function TextField({
   placeholder?: string;
   testId?: string;
   hint?: (value: string) => string | undefined;
+  /** Focus (and select) the field when `requestFocus(focusName)` is called. */
+  focusName?: string;
 }) {
   const id = useId();
   const f = useField(value, onCommit);
   const problem = hint?.(f.value);
+  const ref = useFocusRequest<HTMLInputElement>(focusName);
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>
       <input
+        ref={ref}
         id={id}
         type="text"
         value={f.value}
@@ -121,6 +126,69 @@ export function ContactSelect({
           </option>
         ))}
       </select>
+    </div>
+  );
+}
+
+/**
+ * A text input applied only on Enter or when leaving it (Esc reverts): for
+ * changes that shouldn't happen letter by letter, like renaming a scene.
+ * `check` returns a problem to show instead of applying.
+ */
+export function CommitField({
+  label,
+  value,
+  onCommit,
+  check,
+  preview,
+  testId,
+  focusName,
+}: {
+  label: string;
+  value: string;
+  onCommit: (value: string) => void;
+  check?: (value: string) => string | undefined;
+  /** Shown under the field while typing (e.g. the name that will be used). */
+  preview?: (value: string) => string | undefined;
+  testId?: string;
+  focusName?: string;
+}) {
+  const id = useId();
+  // What's being typed; null while not editing (then the field shows `value`).
+  const [draft, setDraft] = useState<string | null>(null);
+  const local = draft ?? value;
+  const ref = useFocusRequest<HTMLInputElement>(focusName);
+  const problem = local !== value ? check?.(local) : undefined;
+  const note = local !== value && !problem ? preview?.(local) : undefined;
+  const apply = () => {
+    setDraft(null);
+    if (local === value || check?.(local)) return;
+    onCommit(local);
+  };
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <input
+        ref={ref}
+        id={id}
+        type="text"
+        value={local}
+        data-testid={testId}
+        aria-invalid={problem ? true : undefined}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={apply}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            apply();
+          } else if (e.key === 'Escape') {
+            e.preventDefault();
+            setDraft(null);
+          }
+        }}
+      />
+      {problem ? <div className="hint error">{problem}</div> : null}
+      {note ? <div className="hint">{note}</div> : null}
     </div>
   );
 }

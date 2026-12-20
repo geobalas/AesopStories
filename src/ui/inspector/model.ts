@@ -110,3 +110,12 @@ export function trimOptional(variants: Variants, args: string[]): string[] {
   while (out.length > 0 && out.at(-1) === '' && lengths.has(out.length - 1)) out.pop();
   return out;
 }
+
+/** Dispatches the op `make` builds for the selected item's current id. */
+export function runSelected(make: (cstId: number) => EditOp | undefined, merge?: string): boolean {
+  const st = useStore.getState();
+  const id = st.selection?.cstId;
+  if (id === undefined) return false;
+  const op = make(id);
+  return op ? st.dispatch(op, merge !== undefined ? { merge } : {}) : false;
+}

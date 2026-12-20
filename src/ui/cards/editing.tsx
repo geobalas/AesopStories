@@ -3,11 +3,12 @@
  * the "+" insert menu between items. Components only dispatch EditOps.
  */
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { canInsertAt, messageEditText, neighbourItem, type ItemAnchor } from '../../edits';
+import { insertOptions, messageEditText, neighbourItem, type ItemAnchor } from '../../edits';
 import { defaultSender, editContextOf, findItem } from '../../state/editing';
+import type { Character } from '../../format/files';
 import { useStore } from '../../state/store';
 import { useCard } from './CardContext';
-import { insertAt, type MenuChoice } from './insert';
+import { addReplyAt, insertAt, type MenuChoice } from './insert';
 
 let editSeq = 0;
 
@@ -180,7 +181,7 @@ export function DraftEditor({ anchor, from }: { anchor: ItemAnchor; from?: strin
   const ref = useRef<HTMLTextAreaElement>(null);
   const done = useRef(false);
   const lanes = useStore((s) => s.derived?.view.lanes);
-  const chars = useStore((s) => (s.derived?.characters.ok ? s.derived.characters.value : []));
+  const chars = useStore((s) => (s.derived?.characters.ok ? s.derived.characters.value : NO_CHARS));
   const who = chars.find((c) => c.id === from);
   const color = who?.avatarColor ?? lanes?.find((l) => l.id === from)?.color ?? '#8A8F98';
 
@@ -263,20 +264,33 @@ export function DraftEditor({ anchor, from }: { anchor: ItemAnchor; from?: strin
   );
 }
 
-const MENU: Array<{ choice: MenuChoice; label: string }> = [
+const NO_CHARS: Character[] = [];
+
+const LINE_MENU: Array<{ choice: MenuChoice; label: string }> = [
   { choice: 'message', label: 'Message' },
   { choice: 'wait', label: 'Wait' },
+];
+const STATUS_MENU: Array<{ choice: MenuChoice; label: string }> = [
   { choice: 'busy', label: 'Status: busy' },
   { choice: 'free', label: 'Status: free' },
   { choice: 'unlock', label: 'Unlock a contact' },
   { choice: 'kill', label: 'Status: dies' },
 ];
 
+type Panel = 'main' | 'scenes' | 'endings';
+
 /** The thin "+" line between items; clicking it opens the insert menu. */
 export function InsertGap({ anchor }: { anchor: ItemAnchor }) {
   const { knot } = useCard();
-  const ok = useStore((s) => (s.derived ? canInsertAt(editContextOf(s.derived), anchor) : false));
+  // A number, not an object: store selectors must return stable values.
+  const bits = useStore((s) => {
+    if (!s.derived) return 0;
+    const o = insertOptions(editContextOf(s.derived), anchor);
+    return (o.lines ? 1 : 0) | (o.reply ? 2 : 0) | (o.leave ? 4 : 0);
+  });
+  const options = { lines: (bits & 1) > 0, reply: (bits & 2) > 0, leave: (bits & 4) > 0 };
   const [open, setOpen] = useState(false);
+  const [panel, setPanel] = useState<Panel>('main');
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -286,7 +300,26 @@ export function InsertGap({ anchor }: { anchor: ItemAnchor }) {
     window.addEventListener('pointerdown', close, true);
     return () => window.removeEventListener('pointerdown', close, true);
   }, [open]);
-  if (!ok) return <div className="insert-gap disabled" />;
+  if (bits === 0) {
+    return <div className="insert-gap disabled" />;
+  }
+  const done = () => {
+    setOpen(false);
+    setPanel('main');
+  };
+  const item = (key: string, label: string, run: () => void) => (
+    <button
+      key={key}
+      type="button"
+      role="menuitem"
+      onClick={() => {
+        done();
+        run();
+      }}
+    >
+      {label}
+    </button>
+  );
   return (
     <div
       ref={ref}
@@ -300,27 +333,96 @@ export function InsertGap({ anchor }: { anchor: ItemAnchor }) {
         data-testid="insert-plus"
         title="Add here"
         aria-label="Add here"
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => {
+          setPanel('main');
+          setOpen((o) => !o);
+        }}
       >
         +
       </button>
       {open ? (
         <div className="insert-menu" role="menu">
-          {MENU.map((m) => (
-            <button
-              key={m.choice}
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                setOpen(false);
-                insertAt(knot, anchor, m.choice);
+          {panel === 'main' ? (
+            <>
+              {options.lines
+                ? LINE_MENU.map((m) =>
+                    item(m.choice, m.label, () => insertAt(knot, anchor, m.choice)),
+                  )
+                : null}
+              {options.reply ? item('reply', 'Reply', () => addReplyAt(anchor)) : null}
+              {options.leave ? (
+                <>
+                  <button type="button" role="menuitem" onClick={() => setPanel('scenes')}>
+                    Go to scene…
+                  </button>
+                  <button type="button" role="menuitem" onClick={() => setPanel('endings')}>
+                    Ending…
+                  </button>
+                </>
+              ) : null}
+              {options.lines
+                ? STATUS_MENU.map((m) =>
+                    item(m.choice, m.label, () => insertAt(knot, anchor, m.choice)),
+                  )
+                : null}
+            </>
+          ) : panel === 'scenes' ? (
+            <TargetList
+              onPick={(target) => {
+                done();
+                useStore
+                  .getState()
+                  .dispatch({ type: 'addItem', at: anchor, item: { kind: 'divert', target } });
               }}
-            >
-              {m.label}
-            </button>
-          ))}
+            />
+          ) : (
+            <EndingList
+              onPick={(ending) => {
+                done();
+                useStore
+                  .getState()
+                  .dispatch({ type: 'addItem', at: anchor, item: { kind: 'ending', ending } });
+              }}
+            />
+          )}
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/** Scenes to go to, for the insert menu. */
+function TargetList({ onPick }: { onPick: (target: string) => void }) {
+  const knots = useStore((s) => s.derived?.analysis.story.knots);
+  const scenes = (knots ?? []).map((k) => k.name);
+  return (
+    <div className="menu-list" data-testid="scene-list">
+      <div className="menu-title">Go to scene</div>
+      {scenes.map((k) => (
+        <button key={k} type="button" role="menuitem" onClick={() => onPick(k)}>
+          {k}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Endings from endings.json, for the insert menu. */
+function EndingList({ onPick }: { onPick: (id: string) => void }) {
+  const endings = useStore((s) => (s.derived?.endings.ok ? s.derived.endings.value : undefined));
+  const ids = Object.keys(endings ?? {});
+  return (
+    <div className="menu-list" data-testid="ending-list">
+      <div className="menu-title">Ending</div>
+      {ids.length === 0 ? (
+        <p className="muted">No endings yet. Add one to endings.json first.</p>
+      ) : (
+        ids.map((id) => (
+          <button key={id} type="button" role="menuitem" onClick={() => onPick(id)}>
+            {endings![id]!.title || id}
+          </button>
+        ))
+      )}
     </div>
   );
 }

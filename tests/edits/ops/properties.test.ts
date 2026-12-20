@@ -1,5 +1,5 @@
 /**
- * Generic property checks for the stage 6 ops on real fixtures (CLAUDE.md §8):
+ * Generic property checks for the edit ops on real fixtures (CLAUDE.md §8):
  * (a) text outside the patched ranges is unchanged, (b) the result re-parses
  * losslessly, (c) a story that compiled still compiles.
  */
@@ -9,6 +9,8 @@ import { compileInk } from '../../../src/compiler/compile';
 import {
   applyPatches,
   computePatches,
+  EditContext,
+  knotRefs,
   plainLineText,
   type EditOp,
   type Sources,
@@ -109,4 +111,93 @@ describe.each(['anna', 'two-characters'])('op properties on %s', (name) => {
     }
     expect(applied).toBeGreaterThan(sample.length * 5);
   }, 60_000);
+});
+
+function choices(items: Item[], out: Extract<Item, { t: 'choice' }>[] = []) {
+  for (const it of items) {
+    if (it.t === 'choice') {
+      out.push(it);
+      choices(it.body, out);
+    }
+    if (it.t === 'cond') it.branches.forEach((b) => choices(b.body, out));
+  }
+  return out;
+}
+
+describe.each(['anna', 'two-characters'])('reply and scene op properties on %s', (name) => {
+  const src = readFileSync(`fixtures/${name}/story.ink`, 'utf8');
+  const sources: Sources = { ink: src, characters: '', endings: '' };
+  const { cst } = parse(src);
+  const { story } = analyse(cst, src);
+  const knots = story.knots.map((k) => k.name);
+  const all = story.knots.flatMap((k) => [
+    ...choices(k.body),
+    ...k.stitches.flatMap((s) => choices(s.body)),
+  ]);
+  const step = Math.max(1, Math.floor(all.length / 20));
+  const sample = all.filter((_, i) => i % step === 0);
+  const ctx = new EditContext(src, cst, story);
+
+  const check = (op: EditOp, where: string, compiles = true) => {
+    const { patches } = computePatches(sources, cst, story, op);
+    if (patches.length === 0) return false;
+    const out = applyPatches(sources, patches).ink;
+    expect(outsideUnchanged(src, out, patches), where).toBe(true);
+    expect(print(parse(out).cst), where).toBe(out);
+    if (compiles) {
+      const errors = compileInk(out).messages.filter((x) => x.severity === 'error');
+      expect(
+        errors.map((e) => e.raw),
+        where,
+      ).toEqual([]);
+    }
+    return true;
+  };
+
+  it(`reply ops keep other text, re-parse and still compile (${sample.length} replies)`, () => {
+    let applied = 0;
+    for (const c of sample) {
+      const ops: EditOp[] = [
+        { type: 'setReplyLabel', cstId: c.cstId, text: 'New [label] # x' },
+        { type: 'toggleSticky', cstId: c.cstId },
+        { type: 'setReplyCondition', cstId: c.cstId, condition: 'true' },
+        { type: 'setReplyCondition', cstId: c.cstId, condition: '' },
+        { type: 'setTarget', cstId: c.cstId, target: knots[0]! },
+        { type: 'setTarget', cstId: c.cstId, target: 'END' },
+        { type: 'clearTarget', cstId: c.cstId },
+        {
+          type: 'addReply',
+          at: { cstId: c.cstId, where: 'after' },
+          reply: { label: 'Extra', target: 'END' },
+        },
+        { type: 'addReply', at: { cstId: c.cstId, where: 'before' }, reply: { label: 'First' } },
+        {
+          type: 'addItem',
+          at: { container: c.cstId, where: 'start' },
+          item: { kind: 'message', text: 'Inline reply', from: 'x' },
+        },
+        { type: 'moveItem', cstId: c.cstId, dir: -1 },
+        { type: 'moveItem', cstId: c.cstId, dir: 1 },
+        ...(c.labelName ? [] : [{ type: 'deleteItem', cstId: c.cstId } as EditOp]),
+      ];
+      for (const op of ops) if (check(op, `${op.type} on reply "${c.label}"`)) applied++;
+    }
+    expect(applied).toBeGreaterThan(sample.length * 8);
+  }, 60_000);
+
+  it(`scene ops keep other text, re-parse and still compile (${knots.length} scenes)`, () => {
+    let applied = 0;
+    for (const k of knots) {
+      const visitRefs = knotRefs(ctx, k).some((r) => r.kind === 'expr' && r.inKnot !== k);
+      const ops: Array<[EditOp, boolean]> = [
+        [{ type: 'renameScene', from: k, to: `${k}_renamed` }, true],
+        [{ type: 'duplicateScene', name: k, newName: `${k}_copy` }, true],
+        [{ type: 'createScene', name: `${k}_next`, after: k }, true],
+        // Visit counts in conditions aren't removed by force delete (they're reported).
+        [{ type: 'deleteScene', name: k, force: true }, !visitRefs],
+      ];
+      for (const [op, compiles] of ops) if (check(op, `${op.type} on ${k}`, compiles)) applied++;
+    }
+    expect(applied).toBe(knots.length * 4);
+  }, 120_000);
 });

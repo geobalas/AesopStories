@@ -5,8 +5,17 @@ import type { StoryFlowEdge } from '../../view/flow';
 const MAX_LABEL = 24;
 
 export const StoryEdge = memo(function StoryEdge(props: EdgeProps<StoryFlowEdge>) {
-  const { sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, data, markerEnd } =
-    props;
+  const {
+    sourceX,
+    sourceY,
+    targetX,
+    targetY,
+    sourcePosition,
+    targetPosition,
+    data,
+    markerEnd,
+    selected,
+  } = props;
   const [path, labelX, labelY] = getBezierPath({
     sourceX,
     sourceY,
@@ -25,9 +34,10 @@ export const StoryEdge = memo(function StoryEdge(props: EdgeProps<StoryFlowEdge>
       <BaseEdge
         path={path}
         markerEnd={markerEnd}
+        interactionWidth={14}
         style={{
-          stroke,
-          strokeWidth: 1.5,
+          stroke: selected ? 'var(--accent)' : stroke,
+          strokeWidth: selected ? 2.5 : 1.5,
           strokeDasharray: dashed ? '6 4' : undefined,
           opacity: data?.faint ? 0.3 : 1,
         }}
