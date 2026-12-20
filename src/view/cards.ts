@@ -529,6 +529,7 @@ class CardBuilder {
         const view = out[v]!;
         // Rows with their own cstId (messages, replies, conditions) are selected by it.
         view.srcs = 'cstId' in view ? [view.cstId] : view.kind === 'fork' ? [] : ids;
+        if (view.kind === 'fork') for (const r of view.replies) r.srcs ??= [r.cstId];
       }
     }
     return out;

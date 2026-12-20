@@ -9,8 +9,10 @@ import {
   applyPatches,
   computePatches,
   describeOp,
+  mapOffset,
   type EditOp,
   type FileKey,
+  type ItemAnchor,
   type Sources,
 } from '../edits';
 import type { CompilerMessage } from '../compiler/compile';
@@ -21,6 +23,7 @@ import type { ExternalChange, SaveStatus } from '../storage/autosave';
 import type { Snapshot } from '../storage/history';
 import type { StoryView } from '../view/cards';
 import { derive, type Derived } from '../view/derive';
+import { itemAtOffset } from '../view/select';
 
 export type BackEdgeMode = 'chips' | 'arrows';
 
@@ -28,6 +31,8 @@ export interface ViewSettings {
   backEdges: BackEdgeMode;
   showLogic: boolean;
   minimap: boolean;
+  /** Compact cards: one-line bubbles, stacked replies, reply bodies collapsed. */
+  compact: boolean;
 }
 
 export interface LayoutState {
@@ -81,8 +86,22 @@ export interface Selection {
   cstId?: number;
 }
 
+/**
+ * Inline editing on a card: the selected message's text, or a new message
+ * being typed (it's only written once it has text).
+ */
+export type Editing =
+  | { mode: 'text'; cstId: number; caret?: 'start' | 'end' | number }
+  | { mode: 'draft'; knot: string; anchor: ItemAnchor; from?: string };
+
+export interface DispatchOptions {
+  /** Consecutive edits with the same key make one undo step (typing in one field). */
+  merge?: string;
+}
+
 export interface PanelState {
   problemsOpen: boolean;
+  inspectorOpen: boolean;
   filter: Record<Severity, boolean>;
 }
 
@@ -103,6 +122,9 @@ export interface AppState {
   viewSettings: ViewSettings;
   compile: CompileState;
   selection: Selection | null;
+  /** Changes when the writer selects something (not when an edit re-finds the selection). */
+  selectionKey: number;
+  editing: Editing | null;
   /** A request for the canvas to centre on something (n makes repeats distinct). */
   focus?: Selection & { n: number };
   panels: PanelState;
@@ -113,7 +135,7 @@ export interface AppState {
   loadStory(sources: Sources, story: StoryInfo): void;
   closeStory(): void;
   /** Applies an edit. Returns false when it changed nothing. */
-  dispatch(op: EditOp): boolean;
+  dispatch(op: EditOp, options?: DispatchOptions): boolean;
   /** Replaces the sources as one undoable step (restore a version, reload from disk). */
   replaceSources(sources: Sources, label: string): void;
   undo(): void;
@@ -126,6 +148,7 @@ export interface AppState {
   /** Selects an item (or scene), opens the condition tabs it's in, and centres it. */
   select(selection: Selection | null, centre?: boolean): void;
   setPanels(patch: Partial<PanelState>): void;
+  setEditing(editing: Editing | null): void;
 }
 
 const VIEW_KEY = 'story-graph:view';
@@ -133,10 +156,16 @@ const TABS_KEY = 'story-graph:tabs';
 const PANELS_KEY = 'story-graph:panels';
 const DEFAULT_PANELS: PanelState = {
   problemsOpen: true,
+  inspectorOpen: true,
   filter: { error: true, warning: true, info: true },
 };
 
-const DEFAULT_VIEW: ViewSettings = { backEdges: 'chips', showLogic: true, minimap: false };
+const DEFAULT_VIEW: ViewSettings = {
+  backEdges: 'chips',
+  showLogic: true,
+  minimap: false,
+  compact: false,
+};
 
 function load<T>(key: string, fallback: T): T {
   try {
@@ -156,6 +185,20 @@ function save(key: string, value: unknown) {
 }
 
 let focusSeq = 0;
+/** Merge key of the last undo entry (reset by any other change). */
+let lastMerge: string | undefined;
+
+/** Where the selection is in the source, to find it again after a change. */
+function selectionOffset(derived: Derived, sel: Selection | null): number | undefined {
+  if (!sel) return undefined;
+  const id = sel.cstId ?? derived.analysis.story.knots.find((k) => k.name === sel.knot)?.cstId;
+  return id === undefined ? undefined : derived.nodes.get(id)?.span.start;
+}
+
+function reselect(derived: Derived, offset: number | undefined): Selection | null {
+  if (offset === undefined) return null;
+  return itemAtOffset(derived.analysis.story.knots, derived.nodes, offset);
+}
 
 const push = (stack: UndoEntry[], entry: UndoEntry) => [...stack, entry].slice(-UNDO_LIMIT);
 
@@ -171,6 +214,8 @@ export const useStore = create<AppState>()((set, get) => ({
   viewSettings: load(VIEW_KEY, DEFAULT_VIEW),
   compile: { status: 'idle', messages: [] },
   selection: null,
+  selectionKey: 0,
+  editing: null,
   panels: load(PANELS_KEY, DEFAULT_PANELS),
   condTabs: load<Record<string, number>>(TABS_KEY, {}),
   layout: { status: 'idle' },
@@ -189,8 +234,10 @@ export const useStore = create<AppState>()((set, get) => ({
       layout: { status: 'idle' },
       compile: { status: 'idle', messages: [] },
       selection: null,
+      editing: null,
       focus: undefined,
     });
+    lastMerge = undefined;
   },
   closeStory() {
     set({
@@ -206,53 +253,83 @@ export const useStore = create<AppState>()((set, get) => ({
       layout: { status: 'idle' },
       compile: { status: 'idle', messages: [] },
       selection: null,
+      editing: null,
       focus: undefined,
     });
+    lastMerge = undefined;
   },
-  dispatch(op) {
-    const { sources, derived } = get();
+  dispatch(op, options = {}) {
+    const { sources, derived, selection, undoStack } = get();
     if (!sources || !derived) return false;
-    const { patches } = computePatches(sources, derived.parse.cst, derived.analysis.story, op);
-    if (patches.length === 0) return false;
-    const next = applyPatches(sources, patches);
+    const result = computePatches(sources, derived.parse.cst, derived.analysis.story, op);
+    if (result.patches.length === 0) return false;
+    const next = applyPatches(sources, result.patches);
+    const nextDerived = derive(next);
+    const merge =
+      options.merge !== undefined && options.merge === lastMerge && undoStack.length > 0;
+    lastMerge = options.merge;
+    const old = selectionOffset(derived, selection);
+    const offset =
+      result.select ?? (old !== undefined ? mapOffset(old, result.patches) : undefined);
+    const sel = reselect(nextDerived, offset);
+    const editing = get().editing;
     set({
       sources: next,
-      derived: derive(next),
-      undoStack: push(get().undoStack, { sources, label: describeOp(op) }),
+      derived: nextDerived,
+      undoStack: merge ? undoStack : push(undoStack, { sources, label: describeOp(op) }),
       redoStack: [],
+      selection: sel,
+      editing:
+        editing?.mode === 'text' && sel?.cstId !== undefined
+          ? { ...editing, cstId: sel.cstId }
+          : editing?.mode === 'text'
+            ? null
+            : editing,
     });
     return true;
   },
   replaceSources(next, label) {
-    const { sources } = get();
+    const { sources, derived, selection } = get();
     if (!sources) return;
+    const nextDerived = derive(next);
+    lastMerge = undefined;
     set({
       sources: next,
-      derived: derive(next),
+      derived: nextDerived,
       undoStack: push(get().undoStack, { sources, label }),
       redoStack: [],
+      selection: derived ? reselect(nextDerived, selectionOffset(derived, selection)) : null,
+      editing: null,
     });
   },
   undo() {
-    const { sources, undoStack, redoStack } = get();
+    const { sources, undoStack, redoStack, derived, selection } = get();
     const entry = undoStack.at(-1);
     if (!sources || !entry) return;
+    const nextDerived = derive(entry.sources);
+    lastMerge = undefined;
     set({
       sources: entry.sources,
-      derived: derive(entry.sources),
+      derived: nextDerived,
       undoStack: undoStack.slice(0, -1),
       redoStack: [...redoStack, { sources, label: entry.label }],
+      selection: derived ? reselect(nextDerived, selectionOffset(derived, selection)) : null,
+      editing: null,
     });
   },
   redo() {
-    const { sources, undoStack, redoStack } = get();
+    const { sources, undoStack, redoStack, derived, selection } = get();
     const entry = redoStack.at(-1);
     if (!sources || !entry) return;
+    const nextDerived = derive(entry.sources);
+    lastMerge = undefined;
     set({
       sources: entry.sources,
-      derived: derive(entry.sources),
+      derived: nextDerived,
       redoStack: redoStack.slice(0, -1),
       undoStack: push(undoStack, { sources, label: entry.label }),
+      selection: derived ? reselect(nextDerived, selectionOffset(derived, selection)) : null,
+      editing: null,
     });
   },
   set(patch) {
@@ -274,10 +351,17 @@ export const useStore = create<AppState>()((set, get) => ({
   setLayout(layout) {
     set({ layout });
   },
+  setEditing(editing) {
+    set({ editing });
+  },
   select(selection, centre = false) {
     if (!selection) {
-      set({ selection: null });
+      set({ selection: null, editing: null, selectionKey: get().selectionKey + 1 });
       return;
+    }
+    const editing = get().editing;
+    if (editing && !(editing.mode === 'text' && editing.cstId === selection.cstId)) {
+      set({ editing: null });
     }
     const place =
       selection.cstId !== undefined
@@ -289,7 +373,11 @@ export const useStore = create<AppState>()((set, get) => ({
       save(TABS_KEY, condTabs);
       set({ condTabs });
     }
-    set({ selection, ...(centre ? { focus: { ...selection, n: ++focusSeq } } : {}) });
+    set({
+      selection,
+      selectionKey: get().selectionKey + 1,
+      ...(centre ? { focus: { ...selection, n: ++focusSeq } } : {}),
+    });
   },
   setPanels(patch) {
     const panels = { ...get().panels, ...patch };

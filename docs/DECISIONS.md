@@ -107,3 +107,19 @@ One line of reasoning per decision. Newest at the bottom of each section.
 - **Selection:** clicking a problem selects its item (outlined), switches any condition tabs it is in, and centres the canvas on the item itself rather than the card top (cards can be tall). Clicking empty canvas clears the selection.
 - **Problems panel** sits under the canvas, open by default; its open/closed state and severity filters are remembered in the browser. Infos are labelled "notes" in the UI.
 - **Top-bar badge** shows errors + warnings (`⚠ n`), or `✓` when there are none; clicking it toggles the panel.
+
+## Stage 6: Editing I: messages and waits
+
+- **Selection survives edits by source offset.** CST ids change on every parse, so after an edit the selection is the item at the op's `select` offset, or at the old item's start mapped through the patches.
+- **Inline editing commits on Enter, Esc or leaving the box**; the inspector applies changes live (300 ms debounce). Each focus of a field (or each inline edit) is one undo step.
+- **Split** (Enter mid-text): the first part keeps `from`, `delay` and `typing`; the second part gets `from` plus the other tags, the divert and any trailing comment. **Merge** (Backspace at the start): only with the directly following line; texts join with one space; the first line's `from`/`delay`/`typing` are kept, and the second line's divert.
+- **Where items can't be inserted:** between two replies, directly before a rejoin point, or right after a reply. Those places would change the weave structure; the "+" isn't shown there.
+- **Deleting the last item of a condition branch is refused** (inkjs rejects an empty branch), except the implicit first branch of a block that has other branches.
+- **"Wait" from the "+" menu** adds `# delay:1m` to the next message, or a `# delay:1m` line if there is no next message. **Status entries** insert a tag line for the nearest earlier sender (else the card's lane character, else the first character).
+- **Escaping:** `\`, `#`, `{`, `}` always; `[`, `]` in reply labels; `//`, `->`, `<-`, `<>` are broken with a backslash; a leading `*`, `+`, `-`, `=`, `~` or a keyword (`VAR`, `CONST`, `INCLUDE`, `LIST`, `EXTERNAL`, `TODO:`) is escaped. Newlines typed into a message become spaces.
+- **Tag order:** new tags go in TAG_SPECS order (`from` first, unknown tags last); adding a known tag that's already on the line changes it instead of adding a second one. Removing the only tag of a tag-only line removes the line.
+- **Unknown tags** are shown and edited as raw text in the inspector.
+- **Compact cards (chosen by the writer):** one line per bubble, tighter spacing, stacked rejoining replies, and reply bodies collapsed to "n messages" until the reply is selected or edited. The selected item is always shown in full.
+- **Inspector with nothing selected** shows story stats and "View settings" (compact cards etc.).
+- **React Flow nodes keep their last measured size** when rebuilt after an edit. Without it a rebuilt card is hidden until re-measured, and keys typed in that moment were lost (seen on a busy machine).
+- **`inkjs/full` is pre-bundled in dev** (`optimizeDeps.include`): it's only imported by the compiler worker, and Vite otherwise discovers it late and reloads the page.

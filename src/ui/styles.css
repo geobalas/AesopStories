@@ -996,3 +996,309 @@ button {
 .badge-btn.has-warnings {
   color: var(--amber);
 }
+
+/* ─── Stage 6: editing ──────────────────────────────────────── */
+.card {
+  --item-gap: 6px;
+}
+.card.selected {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.items {
+  gap: var(--item-gap, 6px);
+}
+.inline-editor {
+  display: block;
+  width: 100%;
+  min-width: 160px;
+  resize: none;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  padding: 0;
+  overflow: hidden;
+}
+.bubble.draft {
+  min-width: 70%;
+  border-style: dashed;
+  outline: 1px dashed color-mix(in srgb, var(--accent) 60%, transparent);
+}
+.inline-editor::placeholder {
+  color: var(--muted);
+}
+/* The "+" between items takes no space (its negative margin cancels one gap). */
+.insert-gap {
+  position: relative;
+  height: 0;
+  margin-bottom: calc(-1 * var(--item-gap, 6px));
+  z-index: 2;
+}
+.insert-gap.disabled {
+  pointer-events: none;
+}
+.insert-gap::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--item-gap, 6px) / 2 - 5px);
+  height: 10px;
+}
+.insert-plus {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--item-gap, 6px) / 2);
+  transform: translate(-50%, -50%);
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--accent);
+  background: var(--panel);
+  color: var(--accent);
+  font-size: 13px;
+  line-height: 15px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.1s;
+}
+.insert-gap::after {
+  content: '';
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: calc(var(--item-gap, 6px) / 2);
+  border-top: 1px solid var(--accent);
+  opacity: 0;
+  pointer-events: none;
+}
+.insert-gap:hover .insert-plus,
+.insert-gap:hover::after,
+.insert-gap.open .insert-plus,
+.insert-gap.open::after,
+.insert-plus:focus-visible {
+  opacity: 1;
+}
+.insert-menu {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--item-gap, 6px) / 2 + 12px);
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  min-width: 160px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.15);
+  padding: 4px;
+  z-index: 10;
+}
+.insert-menu button {
+  text-align: left;
+  background: none;
+  border: none;
+  padding: 5px 8px;
+  border-radius: 5px;
+  font: inherit;
+  font-size: 12.5px;
+  color: inherit;
+  cursor: pointer;
+}
+.insert-menu button:hover {
+  background: var(--panel-2);
+}
+.add-first {
+  align-self: flex-start;
+  font-size: 12px;
+}
+
+/* Compact cards: one-line bubbles, tighter spacing, stacked replies, collapsed bodies. */
+.card.compact {
+  --item-gap: 3px;
+}
+.card.compact .bubble {
+  padding-top: 3px;
+  padding-bottom: 3px;
+  font-size: 12px;
+  line-height: 15px;
+}
+.card.compact .bubble :is(.text, .label) {
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.card.compact .fork {
+  grid-template-columns: 1fr !important;
+  gap: 3px;
+}
+.card.compact .fork-col .bubble {
+  max-width: 88%;
+}
+.card.compact .rejoin {
+  font-size: 9px;
+  line-height: 10px;
+  height: 10px;
+}
+.collapsed-body {
+  font-size: 11px;
+  line-height: 16px;
+  height: 16px;
+  color: var(--muted);
+  text-align: right;
+}
+
+/* Inspector */
+.main-column {
+  flex: 1;
+}
+.inspector {
+  width: 300px;
+  flex: none;
+  border-left: 1px solid var(--border);
+  background: var(--panel);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  font-size: 13px;
+}
+.inspector.closed {
+  width: 28px;
+  align-items: center;
+  padding-top: 6px;
+}
+.inspector header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  font-weight: 600;
+}
+.inspector-body {
+  overflow: auto;
+  padding: 10px 12px 24px;
+}
+.form h3 {
+  font-size: 13px;
+  margin: 4px 0 10px;
+}
+.form fieldset {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin: 12px 0 0;
+  padding: 6px 10px 10px;
+}
+.form legend {
+  font-size: 12px;
+  color: var(--muted);
+  padding: 0 4px;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-bottom: 8px;
+}
+.field label {
+  font-size: 12px;
+  color: var(--muted);
+}
+.field input,
+.field select,
+.field textarea,
+.form select {
+  font: inherit;
+  padding: 5px 7px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: inherit;
+}
+.field textarea {
+  resize: vertical;
+}
+.field input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+.hint {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.hint.error {
+  color: var(--danger);
+}
+.presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: -2px 0 8px;
+}
+.presets .btn[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.tag-row {
+  position: relative;
+  border-top: 1px solid var(--border);
+  padding-top: 6px;
+  margin-top: 6px;
+}
+.tag-row > .btn {
+  position: absolute;
+  right: 0;
+  top: 4px;
+}
+.tag-title {
+  font-weight: 600;
+  font-size: 12px;
+  margin-bottom: 4px;
+}
+.add-tag {
+  margin-top: 6px;
+  width: 100%;
+}
+.actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+.btn.danger {
+  color: var(--danger);
+}
+.ink-preview {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  background: var(--panel-2);
+  border-radius: 6px;
+  padding: 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.scene-name {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 14px;
+}
+.stats {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 3px 12px;
+  margin: 0 0 16px;
+}
+.stats dt {
+  color: var(--muted);
+}
+.stats dd {
+  margin: 0;
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0;
+}

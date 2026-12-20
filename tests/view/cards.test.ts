@@ -227,4 +227,12 @@ describe('view model: item places', () => {
     expect(b!.srcs).toEqual([(b as ReplyView).cstId]);
     expect(wait!.srcs).toEqual(msg!.srcs);
   });
+
+  it('replies in a side-by-side group carry their own item', () => {
+    const v = deriveSrc('=== k ===\n* [a]\n  A # from:x\n* [b]\n  B # from:x\n-\n-> END\n').view;
+    const fork = v.cards[0]!.items[0]!;
+    expect(fork.kind).toBe('fork');
+    if (fork.kind !== 'fork') return;
+    expect(fork.replies.map((r) => r.srcs)).toEqual(fork.replies.map((r) => [r.cstId]));
+  });
 });

@@ -12,9 +12,10 @@ import {
   type EdgeTypes,
   type NodeTypes,
 } from '@xyflow/react';
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { layoutInWorker } from '../../layout/elkClient';
 import { estimateCardSize } from '../../layout/sizes';
+import { findItem } from '../../state/editing';
 import { useStore } from '../../state/store';
 import { buildFlow, type StoryFlowEdge, type StoryFlowNode } from '../../view/flow';
 import { SceneCard } from '../cards/SceneCard';
@@ -30,10 +31,11 @@ const defaultEdgeOptions = { markerEnd: { type: MarkerType.ArrowClosed, width: 1
 function useLayout() {
   const view = useStore((s) => s.derived?.view);
   const saved = useStore((s) => s.derived?.analysis.story.layout.positions);
+  const compact = useStore((s) => s.viewSettings.compact);
   const setLayout = useStore((s) => s.setLayout);
   const sizes = useMemo(
-    () => new Map((view?.cards ?? []).map((c) => [c.id, estimateCardSize(c)])),
-    [view],
+    () => new Map((view?.cards ?? []).map((c) => [c.id, estimateCardSize(c, { compact })])),
+    [view, compact],
   );
   useEffect(() => {
     if (!view || !saved) return;
@@ -66,24 +68,47 @@ function Flow() {
   const backEdges = useStore((s) => s.viewSettings.backEdges);
   const minimap = useStore((s) => s.viewSettings.minimap);
   const condTabs = useStore((s) => s.condTabs);
+  const compact = useStore((s) => s.viewSettings.compact);
+  const current = useStore((s) => s.derived?.view);
+  const savedNow = useStore((s) => s.derived?.analysis.story.layout.positions);
   const sizes = useLayout();
   const rf = useReactFlow<StoryFlowNode, StoryFlowEdge>();
   const fitted = useRef<string | undefined>(undefined);
 
-  // Cards render from the view the layout was computed for, so a moved card
-  // doesn't jump back while the next layout runs.
+  // Card content comes from the current view as soon as every card has a
+  // place (text edits show at once); otherwise from the view the layout was
+  // computed for. Saved positions always win, so a dropped card doesn't jump
+  // back while the next layout runs.
   const flow = useMemo(() => {
     if (!layout.view || !layout.result) return { nodes: [], edges: [] };
+    const result = layout.result;
+    const placed = (id: string) => result.positions.has(id) || savedNow?.has(id);
+    const view = current && current.cards.every((c) => placed(c.id)) ? current : layout.view;
+    const positions = new Map(result.positions);
+    for (const [k, p] of savedNow ?? []) positions.set(k, { x: p.x, y: p.y });
     const sizesFor = new Map(
-      layout.view.cards.map((c) => [c.id, sizes.get(c.id) ?? estimateCardSize(c)]),
+      view.cards.map((c) => [c.id, sizes.get(c.id) ?? estimateCardSize(c, { compact })]),
     );
-    return buildFlow(layout.view, layout.result, sizesFor, { backEdges }, condTabs);
-  }, [layout.view, layout.result, sizes, backEdges, condTabs]);
+    return buildFlow(view, { ...result, positions }, sizesFor, { backEdges }, condTabs);
+  }, [layout.view, layout.result, current, savedNow, sizes, compact, backEdges, condTabs]);
 
   const [nodes, setNodes, onNodesChange] = useNodesState<StoryFlowNode>([]);
   const [edges, setEdges] = useEdgesState<StoryFlowEdge>([]);
-  useEffect(() => setNodes(flow.nodes), [flow.nodes, setNodes]);
-  useEffect(() => setEdges(flow.edges), [flow.edges, setEdges]);
+  // Before paint, so a new draft or editor exists before the next key press.
+  // Rebuilt nodes keep their last measured size: React Flow hides a node it
+  // hasn't measured, and a hidden card's text box doesn't take typing.
+  useLayoutEffect(
+    () =>
+      setNodes((prev) => {
+        const measured = new Map(prev.map((n) => [n.id, n.measured]));
+        return flow.nodes.map((n) => {
+          const m = measured.get(n.id);
+          return m?.width !== undefined && m.height !== undefined ? { ...n, measured: m } : n;
+        });
+      }),
+    [flow.nodes, setNodes],
+  );
+  useLayoutEffect(() => setEdges(flow.edges), [flow.edges, setEdges]);
 
   // Fit once per opened story, after React Flow has measured the cards.
   const initialized = useNodesInitialized();
@@ -151,11 +176,13 @@ function Flow() {
   }, [focus, focusScene]);
   const selection = useStore((s) => s.selection);
   const select = useStore((s) => s.select);
+  useItemKeys();
 
   return (
     <FocusSceneContext.Provider value={focusScene}>
       {selection?.cstId !== undefined ? (
-        <style>{`.card [data-cst~="${selection.cstId}"] { outline: 2px solid var(--accent); outline-offset: 2px; }`}</style>
+        <style>{`.card [data-cst~="${selection.cstId}"] { outline: 2px solid var(--accent); outline-offset: 2px; }
+.card.compact [data-cst~="${selection.cstId}"] :is(.text, .label) { -webkit-line-clamp: unset; }`}</style>
       ) : null}
       <ReactFlow
         nodes={nodes}
@@ -167,6 +194,8 @@ function Flow() {
         edgeTypes={edgeTypes}
         defaultEdgeOptions={defaultEdgeOptions}
         nodesConnectable={false}
+        deleteKeyCode={null}
+        zoomOnDoubleClick={false}
         edgesFocusable={false}
         minZoom={0.05}
         maxZoom={2}
@@ -190,6 +219,45 @@ function Flow() {
       ) : null}
     </FocusSceneContext.Provider>
   );
+}
+
+const isTyping = (t: EventTarget | null) =>
+  t instanceof HTMLElement &&
+  (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName));
+
+/**
+ * Keys for the selected item (UI_SPEC §11): Enter edits a message, Delete
+ * removes the item, Alt+↑/↓ moves it, Esc clears the selection.
+ */
+function useItemKeys() {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (isTyping(e.target) || e.metaKey || e.ctrlKey) return;
+      const st = useStore.getState();
+      const sel = st.selection;
+      if (e.key === 'Escape') {
+        if (sel) st.select(null);
+        return;
+      }
+      if (!sel || sel.cstId === undefined || !st.derived) return;
+      const id = sel.cstId;
+      if (e.key === 'Enter' && !e.altKey) {
+        const it = findItem(st.derived.analysis.story, id);
+        if (it?.t === 'message') {
+          e.preventDefault();
+          st.setEditing({ mode: 'text', cstId: id });
+        }
+      } else if ((e.key === 'Delete' || e.key === 'Backspace') && !e.altKey) {
+        e.preventDefault();
+        st.dispatch({ type: 'deleteItem', cstId: id });
+      } else if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+        e.preventDefault();
+        st.dispatch({ type: 'moveItem', cstId: id, dir: e.key === 'ArrowUp' ? -1 : 1 });
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 }
 
 export function Canvas() {

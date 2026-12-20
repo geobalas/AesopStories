@@ -13,8 +13,8 @@ describe('card sizes', () => {
   });
 
   it('is deterministic and uses the fixed card width', () => {
-    const a = deriveFixture('fixtures/anna').view.cards.map(estimateCardSize);
-    const b = deriveFixture('fixtures/anna').view.cards.map(estimateCardSize);
+    const a = deriveFixture('fixtures/anna').view.cards.map((c) => estimateCardSize(c));
+    const b = deriveFixture('fixtures/anna').view.cards.map((c) => estimateCardSize(c));
     expect(a).toEqual(b);
     expect(new Set(a.map((s) => s.width))).toEqual(new Set([CARD_WIDTH]));
     expect(a.every((s) => Number.isInteger(s.height) && s.height > 40)).toBe(true);
@@ -56,5 +56,21 @@ describe('card sizes', () => {
     };
     const tallTab = itemHeight({ ...cond, tabs: [cond.tabs[1]!] }, 260);
     expect(itemHeight(cond, 260)).toBe(tallTab);
+  });
+});
+
+describe('compact cards', () => {
+  it('are deterministic and much shorter: anna start is under half its normal height', () => {
+    const cards = deriveFixture('fixtures/anna').view.cards;
+    const start = cards.find((c) => c.name === 'start')!;
+    const full = estimateCardSize(start).height;
+    const compact = estimateCardSize(start, { compact: true }).height;
+    expect(compact).toBe(estimateCardSize(start, { compact: true }).height);
+    expect(compact).toBeLessThan(full / 2);
+    for (const c of cards) {
+      expect(estimateCardSize(c, { compact: true }).height).toBeLessThanOrEqual(
+        estimateCardSize(c).height,
+      );
+    }
   });
 });

@@ -13,6 +13,7 @@ import { StartScreen } from '../start';
 import { Banners, Toast } from './Banners';
 import { memoryReady, session } from './sessionInstance';
 import { TopBar } from './TopBar';
+import { Inspector } from '../inspector';
 import { useCompiler } from './useCompiler';
 import { useSessionEvents } from './useSessionEvents';
 
@@ -29,6 +30,7 @@ function Editor() {
           <Canvas />
           <ProblemsPanel problems={problems} />
         </div>
+        <Inspector />
         <VersionsPanel />
       </div>
       <CompareDialog />

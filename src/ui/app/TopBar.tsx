@@ -69,6 +69,14 @@ function ViewMenu() {
           />
           Minimap
         </label>
+        <label className="toggle">
+          <input
+            type="checkbox"
+            checked={settings.compact}
+            onChange={(e) => set('compact', e.target.checked)}
+          />
+          Compact cards
+        </label>
       </div>
     </details>
   );

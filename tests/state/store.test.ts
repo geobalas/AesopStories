@@ -66,3 +66,82 @@ describe('selection', () => {
     st().setPanels({ problemsOpen: true });
   });
 });
+
+describe('editing in the store', () => {
+  const INK = '=== a ===\nOne # from:s\nTwo # from:s\nThree # from:s\n';
+  const ids = () => {
+    const body = st().derived!.analysis.story.knots[0]!.body;
+    return body.map((i) => i.cstId);
+  };
+
+  it('merges edits with the same key into one undo step', () => {
+    st().loadStory({ ink: INK, characters: '', endings: '' }, story);
+    st().dispatch({ type: 'setMessageText', cstId: ids()[1]!, text: 'T' }, { merge: 'f1' });
+    st().dispatch({ type: 'setMessageText', cstId: ids()[1]!, text: 'Tw' }, { merge: 'f1' });
+    st().dispatch({ type: 'setMessageText', cstId: ids()[1]!, text: 'Twice' }, { merge: 'f1' });
+    expect(st().undoStack).toHaveLength(1);
+    expect(st().undoStack[0]!.label).toBe('Edit message');
+    st().dispatch({ type: 'setMessageText', cstId: ids()[1]!, text: 'Twice!' }, { merge: 'f2' });
+    st().dispatch({ type: 'addTag', cstId: ids()[1]!, body: 'delay:5m' });
+    st().dispatch({ type: 'addTag', cstId: ids()[1]!, body: 'typing:2s' }, { merge: 'f2' });
+    expect(st().undoStack).toHaveLength(4);
+    st().undo();
+    st().undo();
+    st().undo();
+    expect(st().sources!.ink).toBe(INK.replace('Two', 'Twice'));
+    st().undo();
+    expect(st().sources!.ink).toBe(INK);
+    // After an undo, the same key starts a new step.
+    st().dispatch({ type: 'setMessageText', cstId: ids()[1]!, text: 'x' }, { merge: 'f1' });
+    expect(st().undoStack).toHaveLength(1);
+  });
+
+  it('keeps the selection on the same item when ids change, and follows the op', () => {
+    st().loadStory({ ink: INK, characters: '', endings: '' }, story);
+    const three = ids()[2]!;
+    st().select({ knot: 'a', cstId: three });
+    st().dispatch({
+      type: 'addItem',
+      at: { cstId: ids()[0]!, where: 'before' },
+      item: { kind: 'message', text: 'Zero', from: 's' },
+    });
+    // The op selects the new message.
+    expect(st().selection).toEqual({ knot: 'a', cstId: ids()[0] });
+    st().select({ knot: 'a', cstId: ids()[3]! });
+    st().dispatch({ type: 'setMessageText', cstId: ids()[0]!, text: 'Zero, longer now' });
+    expect(st().selection).toEqual({ knot: 'a', cstId: ids()[3] });
+    const text = (id: number) => {
+      const n = st().derived!.nodes.get(id)!;
+      return st().sources!.ink.slice(n.span.start, n.span.end);
+    };
+    expect(text(st().selection!.cstId!)).toBe('Three # from:s\n');
+    st().undo();
+    expect(text(st().selection!.cstId!)).toBe('Three # from:s\n');
+    // Deleting the selected item selects the one before it.
+    st().dispatch({ type: 'deleteItem', cstId: st().selection!.cstId! });
+    expect(text(st().selection!.cstId!)).toBe('Two # from:s\n');
+  });
+
+  it('keeps the edited item when inline editing, and ends editing on undo', () => {
+    st().loadStory({ ink: INK, characters: '', endings: '' }, story);
+    st().select({ knot: 'a', cstId: ids()[1]! });
+    st().setEditing({ mode: 'text', cstId: ids()[1]! });
+    st().dispatch({ type: 'setMessageText', cstId: ids()[0]!, text: 'Uno uno' });
+    expect(st().editing).toEqual({ mode: 'text', cstId: ids()[1] });
+    st().undo();
+    expect(st().editing).toBeNull();
+    st().setEditing({ mode: 'draft', knot: 'a', anchor: { cstId: ids()[0]!, where: 'after' } });
+    st().select({ knot: 'a', cstId: ids()[2]! });
+    expect(st().editing).toBeNull();
+  });
+
+  it('selecting changes the selection key; edits do not', () => {
+    st().loadStory({ ink: INK, characters: '', endings: '' }, story);
+    st().select({ knot: 'a', cstId: ids()[1]! });
+    const k = st().selectionKey;
+    st().dispatch({ type: 'setMessageText', cstId: ids()[1]!, text: 'B' });
+    expect(st().selectionKey).toBe(k);
+    st().select({ knot: 'a' });
+    expect(st().selectionKey).toBe(k + 1);
+  });
+});

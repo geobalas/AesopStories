@@ -8,8 +8,12 @@ import type {
   ReplyView,
   TargetView,
 } from '../../view/cards';
+import { Fragment, type ReactNode } from 'react';
 import { useStore } from '../../state/store';
 import { useFocusScene } from '../canvas/focus';
+import { useCard } from './CardContext';
+import { DraftEditor, InlineEditor, InsertGap } from './editing';
+import { sameAnchor } from './insert';
 
 const WAIT_ICONS = { delay: '⏱', busy: '⏸', free: '▶', offline: '⏻' } as const;
 
@@ -73,6 +77,10 @@ export function Target({ target, inReply }: { target: TargetView; inReply?: bool
 }
 
 function Message({ item }: { item: MessageView }) {
+  const { knot } = useCard();
+  const editing = useStore((s) =>
+    s.editing?.mode === 'text' && s.editing.cstId === item.cstId ? s.editing : undefined,
+  );
   return (
     <div
       className="item bubble message"
@@ -84,7 +92,21 @@ function Message({ item }: { item: MessageView }) {
       }}
     >
       {item.showSender && item.senderName ? <div className="sender">{item.senderName}</div> : null}
-      <div>{item.text}</div>
+      {editing ? (
+        <InlineEditor key={editing.cstId} cstId={editing.cstId} caret={editing.caret} />
+      ) : (
+        <div
+          className="text"
+          onDoubleClick={(e) => {
+            e.stopPropagation();
+            const st = useStore.getState();
+            st.select({ knot, cstId: item.cstId });
+            st.setEditing({ mode: 'text', cstId: item.cstId });
+          }}
+        >
+          {item.text}
+        </div>
+      )}
       {item.target ? (
         <div className="divert">
           <Target target={item.target} />
@@ -96,7 +118,42 @@ function Message({ item }: { item: MessageView }) {
   );
 }
 
+/** Every model item shown inside a row (for expanding collapsed reply bodies). */
+function srcsWithin(items: ItemView[], out = new Set<number>()): Set<number> {
+  for (const it of items) {
+    it.srcs?.forEach((s) => out.add(s));
+    if (it.kind === 'reply') srcsWithin(it.body, out);
+    if (it.kind === 'fork') it.replies.forEach((r) => srcsWithin([r], out));
+    if (it.kind === 'cond') it.tabs.forEach((t) => srcsWithin(t.items, out));
+  }
+  return out;
+}
+
+function CollapsedBody({ item }: { item: ReplyView }) {
+  const messages = item.body.filter((b) => b.kind === 'message').length;
+  const text =
+    messages > 0
+      ? `${messages} message${messages === 1 ? '' : 's'}`
+      : `${item.body.length} item${item.body.length === 1 ? '' : 's'}`;
+  return (
+    <div className="collapsed-body" title="Select the reply to show these">
+      {text}
+    </div>
+  );
+}
+
 function Reply({ item }: { item: ReplyView }) {
+  const compact = useStore((s) => s.viewSettings.compact);
+  const expanded = useStore((s) => {
+    if (!compact) return true;
+    const id = s.editing?.mode === 'text' ? s.editing.cstId : s.selection?.cstId;
+    const draft = s.editing?.mode === 'draft' ? s.editing.anchor : undefined;
+    const ids = srcsWithin([item]);
+    return (
+      (id !== undefined && ids.has(id)) ||
+      (draft !== undefined && 'cstId' in draft && ids.has(draft.cstId))
+    );
+  });
   return (
     <div className="item reply-wrap">
       {item.condition ? (
@@ -110,7 +167,7 @@ function Reply({ item }: { item: ReplyView }) {
         data-cst={cst(item)}
         style={{ position: 'relative' }}
       >
-        <span>{item.label}</span>
+        <span className="label">{item.label}</span>
         {item.once ? (
           <span className="once" title="Disappears after use">
             1×
@@ -125,9 +182,13 @@ function Reply({ item }: { item: ReplyView }) {
         <SourceHandle id={item.handle} />
       </div>
       {item.body.length > 0 ? (
-        <div className="reply-body">
-          <ItemList items={item.body} />
-        </div>
+        expanded ? (
+          <div className="reply-body">
+            <ItemList items={item.body} />
+          </div>
+        ) : (
+          <CollapsedBody item={item} />
+        )
       ) : null}
     </div>
   );
@@ -264,12 +325,48 @@ function Item({ item }: { item: ItemView }) {
   }
 }
 
-export function ItemList({ items }: { items: ItemView[] }) {
-  return (
-    <div className="items">
-      {items.map((it) => (
-        <Item key={it.key} item={it} />
-      ))}
-    </div>
-  );
+const firstSrc = (row: ItemView | undefined): number | undefined =>
+  row?.srcs?.[0] ?? (row?.kind === 'fork' ? row.replies[0]?.srcs?.[0] : undefined);
+const lastSrc = (row: ItemView): number | undefined =>
+  row.srcs?.at(-1) ?? (row.kind === 'fork' ? row.replies.at(-1)?.srcs?.at(-1) : undefined);
+
+/**
+ * Rows with "+" gaps between groups of rows (a message and its wait rows are
+ * one group), and the new-message draft where it's being typed.
+ */
+export function ItemList({ items, top }: { items: ItemView[]; top?: boolean }) {
+  const { knotId } = useCard();
+  const editing = useStore((s) => s.editing);
+  const draft = editing?.mode === 'draft' ? editing : undefined;
+  const draftAt = (anchor: Parameters<typeof sameAnchor>[0]) =>
+    draft && sameAnchor(draft.anchor, anchor) ? (
+      <DraftEditor
+        key="draft"
+        anchor={draft.anchor}
+        {...(draft.from ? { from: draft.from } : {})}
+      />
+    ) : null;
+  const out: ReactNode[] = [];
+  if (top && knotId !== undefined) out.push(draftAt({ container: knotId, where: 'start' }));
+  items.forEach((row, i) => {
+    const first = firstSrc(row);
+    const start = i === 0 || first !== firstSrc(items[i - 1]);
+    const end = i === items.length - 1 || firstSrc(items[i + 1]) !== first;
+    const parts: ReactNode[] = [];
+    if (start && first !== undefined) {
+      const anchor = { cstId: first, where: 'before' as const };
+      parts.push(draftAt(anchor) ?? (editing ? null : <InsertGap key="gap" anchor={anchor} />));
+    }
+    parts.push(<Item key="item" item={row} />);
+    const last = end ? lastSrc(row) : undefined;
+    if (last !== undefined) {
+      const anchor = { cstId: last, where: 'after' as const };
+      parts.push(draftAt(anchor));
+      if (i === items.length - 1 && !editing)
+        parts.push(<InsertGap key="gap-end" anchor={anchor} />);
+    }
+    out.push(<Fragment key={row.key}>{parts}</Fragment>);
+  });
+  if (top && knotId !== undefined) out.push(draftAt({ container: knotId, where: 'end' }));
+  return <div className="items">{out}</div>;
 }

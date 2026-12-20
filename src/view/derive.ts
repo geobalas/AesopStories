@@ -13,7 +13,9 @@ import {
 import { analyse, type Analysis } from '../semantics';
 import { parse, type ParseResult } from '../syntax';
 import { validate, type Problem, type ValidationInput } from '../validation';
+import type { CstNode, NodeId } from '../syntax';
 import { buildView, type StoryView } from './cards';
+import { indexNodes } from './select';
 
 export interface Derived {
   parse: ParseResult;
@@ -25,6 +27,8 @@ export interface Derived {
   validation: ValidationInput;
   /** Rule problems (compiler problems are added separately, asynchronously). */
   problems: Problem[];
+  /** CST node by id. */
+  nodes: Map<NodeId, CstNode>;
 }
 
 export function derive(sources: Sources): Derived {
@@ -56,5 +60,6 @@ export function derive(sources: Sources): Derived {
     view,
     validation,
     problems: validate(validation),
+    nodes: indexNodes(parsed.cst),
   };
 }
