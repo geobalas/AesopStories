@@ -888,6 +888,7 @@ button {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  position: relative;
 }
 .main-column .canvas {
   flex: 1;
@@ -1889,4 +1890,63 @@ button {
 .unlocked-label {
   font-size: 11px;
   color: var(--muted);
+}
+
+/* ─── Story notes (stage 10) ─────────────────────────────────────────────── */
+.notes-preview {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0 0 8px;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+  line-clamp: 5;
+  overflow: hidden;
+  color: var(--text);
+}
+.notes-section {
+  margin-bottom: 12px;
+}
+.notes-section .muted {
+  margin: 0 0 8px;
+}
+.notes-editor {
+  position: absolute;
+  inset: 12px;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.notes-editor header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  font-weight: 600;
+}
+.notes-editor header .muted {
+  flex: 1;
+  font-weight: 400;
+  font-size: 12px;
+}
+.notes-text {
+  flex: 1;
+  min-height: 0;
+  resize: none;
+  border: none;
+  outline: none;
+  padding: 16px 20px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
 }

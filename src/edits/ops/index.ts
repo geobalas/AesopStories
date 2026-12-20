@@ -16,6 +16,7 @@ import {
 } from './characters';
 import { addEnding, addSceneEnding, deleteEnding, renameEnding, setEndingField } from './endings';
 import { EditContext, mapOffset } from './context';
+import { setNotes } from './notes';
 import {
   removeLayoutLinesPatches,
   setPositionsPatches,
@@ -193,7 +194,9 @@ export type EditOp =
   /** `# ending:<id>` at the end of a scene (before its `-> END`, or with one). */
   | { type: 'addSceneEnding'; knot: string; id: string }
   /** Sets (or with no knot, clears) the explicit start scene of a character. */
-  | { type: 'setRoot'; contact: string; knot?: string };
+  | { type: 'setRoot'; contact: string; knot?: string }
+  /** Story notes at the top of story.ink; empty text removes the block. */
+  | { type: 'setNotes'; text: string };
 
 export interface EditResult {
   patches: TextPatch[];
@@ -366,6 +369,8 @@ export function computePatches(
       return {
         patches: setRootPatches(sources.ink, cst, contactsOf(sources), op.contact, op.knot),
       };
+    case 'setNotes':
+      return setNotes(ctx(), op.text);
   }
 }
 
@@ -596,6 +601,8 @@ export function describeOp(op: EditOp): string {
       return 'Add ending';
     case 'setRoot':
       return op.knot ? 'Set start scene' : 'Clear start scene';
+    case 'setNotes':
+      return 'Edit notes';
   }
   return 'Edit';
 }

@@ -1,0 +1,18 @@
+Document
+  NotesBlock @1-7: 6 note lines
+  Trivia @8: blank
+  Trivia @9: comment "// An ordinary comment after the notes."
+  VarDecl @10: met = false
+  Trivia @11: blank
+  DivertLine @12: -> sam_start
+  Trivia @13: blank
+  Knot @14-23: sam_start
+    ContentLine @15: "Lights just went out here." #from:sam
+    Choice @16-18: * ["Are you okay?"]
+      LogicLine @17: set met = true
+      ContentLine @18: "Yeah. Just dark." #from:sam
+    Choice @19-20: * ["Where are you?"]
+      ContentLine @20: "Third floor." #from:sam
+    Gather @21: -
+    ContentLine @22: "Talk later." #from:sam #ending:dark
+    DivertLine @23: -> END

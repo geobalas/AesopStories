@@ -143,6 +143,7 @@ text-with-inline-constructs <> -> divert # tag # tag
 | `CondBlock` | condOpen … condClose | `headerCond?` (for `{cond:` form), branches |
 | `CondBranch` | condBranch or implicit first branch | condition span (or `else`), body nodes |
 | `LayoutBlock` | trailing comment block with the layout header | entries |
+| `NotesBlock` | leading comment block with the notes header (§5) | `notes` (decoded text); a leaf |
 | `Raw` | anything not modelled, including function blocks, LIST, EXTERNAL, threads, tunnels, malformed lines | text only |
 
 **Weave nesting rule:** while parsing a knot, stitch or branch body, keep a stack of open choices. A choice of depth *d* closes every open choice with depth ≥ *d*. A gather of depth *d* closes every open choice with depth ≥ *d*, and then becomes a sibling at depth *d* − 1's level. Trivia between items belongs to the innermost open container. This keeps spans contiguous.
@@ -184,6 +185,22 @@ then that run (from the header to the last comment line) is the `LayoutBlock`. E
 ```
 
 Writing rules are in CLAUDE.md §7.3.
+
+### Notes block
+
+Story notes (free text the writer keeps next to the dialogues) live in a comment block at the **top** of the file:
+
+```
+// ═══ story-graph · notes ═══
+// Anna is 24, works nights at the supermarket.
+//
+// Act 1: the outbreak starts while she's on shift.
+```
+
+- Detection: the first non-blank line of the file (after a BOM) is exactly the header above. The `NotesBlock` runs from the header to the line before the first line that isn't a `//` comment, or before the layout block if that comes directly after. Anywhere else, the same text is ordinary comment trivia.
+- Reading: each line after the header loses its leading whitespace, exactly one `//`, and one following space if there is one. Lines are joined with `\n`.
+- Writing: the header, then `// <line>` per note line (`//` for an empty one), each ending with the file's line ending; any line break in the notes becomes the file's line ending. The block is created after a BOM, followed by one blank line (none in an otherwise empty file). Empty notes remove the block and the blank line after it. Editing replaces only the block's span, keeping a missing final newline missing.
+- Notes are not part of the story model's graph, layout or validation. Ink treats them as comments.
 
 ## 6. Writing new Ink (formatting conventions)
 

@@ -179,3 +179,12 @@ One line of reasoning per decision. Newest at the bottom of each section.
 - **Quick fixes:** *Create character* (TAG002) and *Create ending* (TAG006) add the entry with defaults, then open it in the sidebar to name it and pick a colour or write the text. A quick fix stays one click.
 - **Start scenes:** "Set as start of <character>" (card ⋯ menu), the scene inspector's "Starts the conversation of" ticks, and the character's "Conversation starts in" picker all write or remove that character's `@root` line (kept in contact order). A start that comes from the scene's name or from the story's first divert can't be unticked (there is no line to remove); the tooltip says why.
 - **The sidebar opens one character or ending at a time.** Clicking a lane's name opens that character.
+
+## Stage 10: Story notes
+
+- **The notes header may follow blank lines** (and a BOM), as long as it's the first non-blank line; `//` lines below it may be indented (the indent is dropped on reading, so it's gone once the notes are edited). A layout block directly below the notes ends the notes, so a file with only notes and positions keeps both.
+- **Only completely empty notes remove the block.** Notes made only of spaces or blank lines are kept, so the editor never throws away what she typed.
+- **In an otherwise empty file the block is written without the blank line after it.** A block that is the whole file and has no final newline keeps it missing when edited.
+- **The first story fact goes below the notes**, so the notes stay the first thing in the file.
+- **The notes editor is a panel over the canvas and Problems panel**; the sidebar and inspector stay visible. It applies typing 400 ms after the last key, and one opening of the editor (one focus) is one undo step. Esc closes it from anywhere on the page, and "Open notes" toggles it. The sidebar preview shows the first 4 lines.
+- **Notes are not on the canvas and don't take part in layout or validation**; Ink sees them as comments.

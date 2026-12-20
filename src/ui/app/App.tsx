@@ -15,6 +15,7 @@ import { memoryReady, session } from './sessionInstance';
 import { TopBar } from './TopBar';
 import { Sidebar } from '../panels/Sidebar';
 import { RawInkEditor } from '../raw/RawInkEditor';
+import { NotesOverlay } from '../panels/NotesPanel';
 import { Inspector } from '../inspector';
 import { useCompiler } from './useCompiler';
 import { useSessionEvents } from './useSessionEvents';
@@ -32,6 +33,7 @@ function Editor() {
         <div className="main-column">
           <Canvas />
           <ProblemsPanel problems={problems} />
+          <NotesOverlay />
         </div>
         <Inspector />
         <VersionsPanel />

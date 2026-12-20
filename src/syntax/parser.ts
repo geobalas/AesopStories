@@ -26,6 +26,7 @@ import type {
   KnotNode,
   LayoutBlockNode,
   LayoutEntryNode,
+  NotesBlockNode,
   LogicLineNode,
   RawNode,
   RawReason,
@@ -41,6 +42,7 @@ import type {
 } from './cst';
 import { type Ctx, Seq, diag, finishLine, make, newCtx, parseTags, parseTail } from './inline';
 import { type LineToken, lex } from './lexer';
+import { decodeNotes } from './notes';
 import { findTopChar, matchBrace, skipWs, trimEndPos } from './scan';
 
 export interface ParseResult {
@@ -142,6 +144,14 @@ class Parser {
       children.push(this.trivia(lines[0], 'bom'));
       i = 1;
     }
+    let notes: NotesBlockNode | undefined;
+    const notesFirst = lines.findIndex((l) => l.kind === 'notes');
+    if (notesFirst >= 0) {
+      for (; i < notesFirst; i++) children.push(this.buildLine(lines[i]!));
+      while (i < lines.length && lines[i]!.kind === 'notes') i++;
+      notes = this.notesBlock(notesFirst, i);
+      children.push(notes);
+    }
     let layoutFirst = lines.findIndex((l) => l.kind === 'layout');
     if (layoutFirst < 0) layoutFirst = lines.length;
 
@@ -179,6 +189,7 @@ class Parser {
       children,
       knots,
       layout,
+      notes,
     });
     return { cst, diagnostics: this.ctx.diags, lines };
   }
@@ -321,6 +332,18 @@ class Parser {
       close,
       branches,
       headerCond,
+    });
+  }
+
+  private notesBlock(from: number, to: number): NotesBlockNode {
+    const span = { start: this.line(from).start, end: this.line(to - 1).eolEnd };
+    const text = this.src.slice(span.start, span.end);
+    return make<NotesBlockNode>(this.ctx, {
+      kind: 'NotesBlock',
+      span,
+      children: [],
+      text,
+      notes: decodeNotes(text),
     });
   }
 

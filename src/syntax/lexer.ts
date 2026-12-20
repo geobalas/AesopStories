@@ -6,7 +6,7 @@
  * source. A UTF-8 BOM becomes its own pseudo-line of kind `bom`.
  */
 import type { RawReason } from './cst';
-import { LAYOUT_HEADER } from './layoutHeader';
+import { LAYOUT_HEADER, NOTES_HEADER } from './layoutHeader';
 import { isBlank, matchBrace, scanLine, skipWs, trimEndPos, findTopChar } from './scan';
 
 export type LineKind =
@@ -32,6 +32,7 @@ export type LineKind =
   | 'tagOnly'
   | 'content'
   | 'layout'
+  | 'notes'
   | 'raw';
 
 export interface LineToken {
@@ -117,6 +118,31 @@ export function findLayoutBlock(src: string, lines: PhysLine[]): [number, number
   return header >= 0 ? [header, last] : undefined;
 }
 
+/**
+ * Finds the notes block (docs/INK_FORMAT.md §5): a `//` run whose first line is
+ * the exact notes header and is the first non-blank line of the file. It stops
+ * at the first line that isn't a `//` comment, or at `stop` (the layout block).
+ * Returns [first, last] line indexes, or undefined.
+ */
+export function findNotesBlock(
+  src: string,
+  lines: PhysLine[],
+  stop = lines.length,
+): [number, number] | undefined {
+  let k = 0;
+  while (k < stop && (lines[k]!.bom || isBlank(src, lines[k]!.start, lines[k]!.end))) k++;
+  if (k >= stop) return undefined;
+  const isHeader = (l: PhysLine) => {
+    const s = skipWs(src, l.start, l.end);
+    return src.slice(s, trimEndPos(src, s, l.end)) === NOTES_HEADER;
+  };
+  if (!isHeader(lines[k]!)) return undefined;
+  const first = k;
+  k++;
+  while (k < stop && src.startsWith('//', skipWs(src, lines[k]!.start, lines[k]!.end))) k++;
+  return [first, k - 1];
+}
+
 interface ClassifyResult {
   tokens: LineToken[];
   unclosed: number[];
@@ -126,6 +152,7 @@ function classify(
   src: string,
   phys: PhysLine[],
   layout: [number, number] | undefined,
+  notes: [number, number] | undefined,
   forced: Set<number>,
 ): ClassifyResult {
   const tokens: LineToken[] = [];
@@ -160,6 +187,10 @@ function classify(
 
     if (p.bom) {
       tok.kind = 'bom';
+      continue;
+    }
+    if (notes && index >= notes[0] && index <= notes[1]) {
+      tok.kind = 'notes';
       continue;
     }
     if (layout && index >= layout[0]) {
@@ -335,12 +366,13 @@ function classify(
 export function lex(src: string): LineToken[] {
   const phys = splitPhysicalLines(src);
   const layout = findLayoutBlock(src, phys);
+  const notes = findNotesBlock(src, phys, layout?.[0]);
   const forced = new Set<number>();
   // Unclosed `{` blocks are turned into raw lines and the file is re-lexed, so
   // the lines after them get their normal kinds. Each pass forces at least one
   // more line, so this terminates; usually it takes one pass.
   for (;;) {
-    const { tokens, unclosed } = classify(src, phys, layout, forced);
+    const { tokens, unclosed } = classify(src, phys, layout, notes, forced);
     if (unclosed.length === 0) return tokens;
     for (const i of unclosed) forced.add(i);
   }

@@ -147,6 +147,8 @@ function summary(n: CstNode, src: string): string | undefined {
     }
     case 'LayoutBlock':
       return `${n.entries.length} lines`;
+    case 'NotesBlock':
+      return `${n.notes === '' ? 0 : n.notes.split('\n').length} note lines`;
     case 'LayoutEntry':
       return n.isHeader
         ? 'header'

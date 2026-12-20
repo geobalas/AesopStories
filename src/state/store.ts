@@ -168,6 +168,9 @@ export interface AppState {
   sidebarItem: SidebarItem | null;
   /** Opens (and shows the sidebar) or closes a character / ending in the sidebar. */
   openSidebarItem(item: SidebarItem | null): void;
+  /** Whether the story notes editor is open over the canvas. */
+  notesOpen: boolean;
+  openNotes(open: boolean): void;
 }
 
 const VIEW_KEY = 'story-graph:view';
@@ -237,6 +240,7 @@ export const useStore = create<AppState>()((set, get) => ({
   editing: null,
   rawEditor: null,
   sidebarItem: null,
+  notesOpen: false,
   focusRequest: null,
   panels: load(PANELS_KEY, DEFAULT_PANELS),
   condTabs: load<Record<string, number>>(TABS_KEY, {}),
@@ -260,6 +264,7 @@ export const useStore = create<AppState>()((set, get) => ({
       focus: undefined,
       rawEditor: null,
       sidebarItem: null,
+      notesOpen: false,
     });
     lastMerge = undefined;
   },
@@ -281,6 +286,7 @@ export const useStore = create<AppState>()((set, get) => ({
       focus: undefined,
       rawEditor: null,
       sidebarItem: null,
+      notesOpen: false,
     });
     lastMerge = undefined;
   },
@@ -393,6 +399,9 @@ export const useStore = create<AppState>()((set, get) => ({
   openSidebarItem(item) {
     if (item && get().panels.sidebarOpen === false) get().setPanels({ sidebarOpen: true });
     set({ sidebarItem: item });
+  },
+  openNotes(open) {
+    set({ notesOpen: open });
   },
   requestFocus(field) {
     set({ focusRequest: { field, seq: (get().focusRequest?.seq ?? 0) + 1 } });

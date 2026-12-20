@@ -291,8 +291,16 @@ export interface LayoutBlockNode extends Base<'LayoutBlock'> {
   entries: LayoutEntryNode[];
 }
 
+/** Story notes at the top of the file (docs/INK_FORMAT.md §5). A leaf: `text` is its source. */
+export interface NotesBlockNode extends Base<'NotesBlock'> {
+  text: string;
+  /** The decoded notes. */
+  notes: string;
+}
+
 export interface DocumentNode extends Base<'Document'> {
   knots: KnotNode[];
+  notes?: NotesBlockNode;
   layout?: LayoutBlockNode;
 }
 
@@ -332,7 +340,8 @@ export type CstNode =
   | CondCloseNode
   | CondBlockNode
   | LayoutEntryNode
-  | LayoutBlockNode;
+  | LayoutBlockNode
+  | NotesBlockNode;
 
 export type CstKind = CstNode['kind'];
 

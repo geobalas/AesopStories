@@ -182,6 +182,8 @@ export interface Story {
   topDivert?: string;
   knots: Knot[];
   layout: LayoutData;
+  /** Story notes from the block at the top of the file; undefined without one. */
+  notes?: string;
 }
 
 // ─── Building ──────────────────────────────────────────────────────────────────
@@ -474,6 +476,7 @@ export function buildStory(doc: DocumentNode, src: string, table: SymbolTable): 
     topDivert: firstDivert?.t === 'divert' ? firstDivert.target.raw : undefined,
     knots,
     layout: readLayout(doc),
+    notes: doc.notes?.notes,
   };
 }
 

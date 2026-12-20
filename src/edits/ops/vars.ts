@@ -104,11 +104,15 @@ export function addVar(ctx: EditContext, name: string, value: string): OpResult 
     const { patch, first } = ctx.insertLines(last.span.end, [line]);
     return { patches: [patch], select: first };
   }
-  const firstStory = ctx.doc.children.find((n) => n.kind !== 'Trivia');
+  // Story notes stay first in the file; the fact goes below them.
+  const firstStory = ctx.doc.children.find((n) => n.kind !== 'Trivia' && n.kind !== 'NotesBlock');
   const at = firstStory ? firstStory.span.start : ctx.src.length;
-  const lines = firstStory ? [line, ''] : [line];
+  const lines = firstStory ? [line, ''] : ctx.doc.notes ? ['', line] : [line];
   const { patch, first } = ctx.insertLines(at, lines);
-  return { patches: [patch], select: first };
+  return {
+    patches: [patch],
+    select: firstStory || !ctx.doc.notes ? first : first + ctx.eol.length,
+  };
 }
 
 export function renameVar(ctx: EditContext, from: string, to: string): OpResult {

@@ -5,6 +5,7 @@ export const FIXTURES = [
   'fixtures/anna/story.ink',
   'fixtures/two-characters/story.ink',
   'fixtures/syntax-torture.ink',
+  'fixtures/notes/story.ink',
 ] as const;
 
 export function readFixture(path: string): string {
