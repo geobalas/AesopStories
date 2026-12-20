@@ -5,7 +5,7 @@
 import type { Story } from '../../semantics';
 import type { DocumentNode } from '../../syntax';
 import type { Sources, TextPatch } from '../patch';
-import { setPositionsPatches, type CardMove } from './layout';
+import { removeLayoutLinesPatches, setPositionsPatches, type CardMove } from './layout';
 
 export type { CardMove } from './layout';
 
@@ -16,7 +16,9 @@ export type EditOp =
    */
   | { type: 'moveCards'; moves: CardMove[]; pin?: CardMove[] }
   /** "Tidy up": new positions for every card from a fresh automatic layout. */
-  | { type: 'tidyUp'; positions: CardMove[] };
+  | { type: 'tidyUp'; positions: CardMove[] }
+  /** Delete layout-block lines (orphaned entries). */
+  | { type: 'removeLayoutLines'; cstIds: number[] };
 
 export interface EditResult {
   patches: TextPatch[];
@@ -35,6 +37,8 @@ export function computePatches(
       };
     case 'tidyUp':
       return { patches: setPositionsPatches(sources.ink, cst, story, op.positions) };
+    case 'removeLayoutLines':
+      return { patches: removeLayoutLinesPatches(sources.ink, cst, op.cstIds) };
   }
 }
 
@@ -45,5 +49,7 @@ export function describeOp(op: EditOp): string {
       return op.moves.length === 1 ? 'Move scene' : `Move ${op.moves.length} scenes`;
     case 'tidyUp':
       return 'Tidy up';
+    case 'removeLayoutLines':
+      return op.cstIds.length === 1 ? 'Remove layout entry' : 'Remove layout entries';
   }
 }

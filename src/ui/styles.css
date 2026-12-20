@@ -881,3 +881,118 @@ button {
   text-align: center;
   background: var(--panel-2);
 }
+
+/* ─── Stage 5: problems ─────────────────────────────────────── */
+.main-column {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.main-column .canvas {
+  flex: 1;
+  min-height: 0;
+}
+.problems {
+  border-top: 1px solid var(--border);
+  background: var(--panel);
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+}
+.problems.open {
+  height: 220px;
+}
+.problems header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border);
+}
+.problems .filter {
+  border: 1px solid var(--border);
+  background: transparent;
+  border-radius: 999px;
+  padding: 1px 9px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.problems .filter[aria-pressed='false'] {
+  opacity: 0.45;
+}
+.problem-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  flex: 1;
+}
+.problem-list li.empty {
+  padding: 10px 12px;
+}
+.problem {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 5px 12px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+}
+.problem:hover,
+.problem.selected {
+  background: var(--panel-2);
+}
+.problem .problem-message {
+  flex: 1;
+}
+.problem .where {
+  display: flex;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.problem .scene {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.btn.small {
+  padding: 1px 8px;
+  font-size: 12px;
+}
+.sev-error .icon,
+.filter.sev-error {
+  color: var(--danger);
+}
+.sev-warning .icon,
+.filter.sev-warning {
+  color: var(--amber);
+}
+.sev-info .icon,
+.filter.sev-info {
+  color: var(--accent);
+}
+.problem-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex: none;
+  margin-left: auto;
+  cursor: help;
+}
+.problem-dot.sev-error {
+  background: var(--danger);
+}
+.problem-dot.sev-warning {
+  background: var(--amber);
+}
+.problem-dot.sev-info {
+  background: var(--accent);
+}
+.badge-btn.has-errors {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 50%, var(--border));
+}
+.badge-btn.has-warnings {
+  color: var(--amber);
+}

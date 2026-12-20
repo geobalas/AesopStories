@@ -115,30 +115,54 @@ function Flow() {
   );
 
   const focusScene = useCallback(
-    (scene: string) => {
+    (scene: string, cstId?: number) => {
       const node = rf.getNode(scene);
       if (!node) return;
-      const w = node.measured?.width ?? 280;
-      const h = Math.min(node.measured?.height ?? 200, 400);
-      void rf.setCenter(node.position.x + w / 2, node.position.y + h / 2, {
-        zoom: Math.max(rf.getZoom(), 0.8),
-        duration: 400,
-      });
-      const el = document.querySelector(`[data-scene="${CSS.escape(scene)}"]`);
-      el?.classList.remove('flash');
-      void (el as HTMLElement | null)?.offsetWidth;
-      el?.classList.add('flash');
+      const zoom = Math.max(rf.getZoom(), 0.8);
+      const card = document.querySelector(`[data-scene="${CSS.escape(scene)}"]`);
+      const item = cstId !== undefined ? card?.querySelector(`[data-cst~="${cstId}"]`) : undefined;
+      if (item) {
+        // Centre on the item itself (cards can be very tall).
+        const r = item.getBoundingClientRect();
+        const p = rf.screenToFlowPosition({ x: r.x + r.width / 2, y: r.y + r.height / 2 });
+        void rf.setCenter(p.x, p.y, { zoom, duration: 400 });
+      } else {
+        const w = node.measured?.width ?? 280;
+        const h = Math.min(node.measured?.height ?? 200, 400);
+        void rf.setCenter(node.position.x + w / 2, node.position.y + h / 2, {
+          zoom,
+          duration: 400,
+        });
+      }
+      card?.classList.remove('flash');
+      void (card as HTMLElement | null)?.offsetWidth;
+      card?.classList.add('flash');
     },
     [rf],
   );
 
+  // Centre on what was selected from elsewhere (e.g. the Problems panel), after
+  // any condition tabs it's in have switched.
+  const focus = useStore((s) => s.focus);
+  useEffect(() => {
+    if (!focus) return;
+    const id = requestAnimationFrame(() => focusScene(focus.knot, focus.cstId));
+    return () => cancelAnimationFrame(id);
+  }, [focus, focusScene]);
+  const selection = useStore((s) => s.selection);
+  const select = useStore((s) => s.select);
+
   return (
     <FocusSceneContext.Provider value={focusScene}>
+      {selection?.cstId !== undefined ? (
+        <style>{`.card [data-cst~="${selection.cstId}"] { outline: 2px solid var(--accent); outline-offset: 2px; }`}</style>
+      ) : null}
       <ReactFlow
         nodes={nodes}
         edges={edges}
         onNodesChange={onNodesChange}
         onNodeDragStop={onNodeDragStop}
+        onPaneClick={() => select(null)}
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
         defaultEdgeOptions={defaultEdgeOptions}

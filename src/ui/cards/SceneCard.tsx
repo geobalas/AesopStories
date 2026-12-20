@@ -1,8 +1,9 @@
 import { Handle, Position, useUpdateNodeInternals, type NodeProps } from '@xyflow/react';
-import { memo, useEffect, useMemo } from 'react';
+import { memo, useContext, useEffect, useMemo } from 'react';
 import { useStore } from '../../state/store';
 import type { CardView, ItemView } from '../../view/cards';
 import type { CardNode } from '../../view/flow';
+import { ProblemsByKnotContext } from '../panels/useProblems';
 import { ItemList } from './items';
 
 function tabKeys(items: ItemView[], out: string[] = []): string[] {
@@ -30,6 +31,8 @@ export const SceneCard = memo(function SceneCard({ id, data }: NodeProps<CardNod
     updateNodeInternals(id);
   }, [id, tabSig, updateNodeInternals]);
 
+  const problems = useContext(ProblemsByKnotContext).get(card.name);
+  const worst = problems?.[0]?.severity;
   const rootNames = card.rootOf.map((c) => names?.find((l) => l.id === c)?.name ?? c);
   return (
     <div
@@ -54,6 +57,13 @@ export const SceneCard = memo(function SceneCard({ id, data }: NodeProps<CardNod
             ⚑ {n}
           </span>
         ))}
+        {worst ? (
+          <span
+            className={`problem-dot sev-${worst}`}
+            data-testid="problem-dot"
+            title={problems!.map((p) => p.message).join('\n')}
+          />
+        ) : null}
         {card.cycleVariants ? (
           <span className="badge" title="The opening line cycles through variants">
             ↻ {card.cycleVariants} variants

@@ -43,3 +43,26 @@ describe('store', () => {
     expect(st().toast!.id).toBe(id + 1);
   });
 });
+
+describe('selection', () => {
+  it('opens the condition tabs an item is in and asks the canvas to centre it', () => {
+    st().loadStory(
+      { ink: '=== a ===\n{f:\n  Yes\n- else:\n  No\n}\n', characters: '', endings: '' },
+      story,
+    );
+    const cond = st().derived!.analysis.story.knots[0]!.body[0]!;
+    if (cond.t !== 'cond') throw new Error('expected a condition');
+    const no = cond.branches[1]!.body[0]!;
+    st().select({ knot: 'a', cstId: no.cstId }, true);
+    expect(st().condTabs['a#0']).toBe(1);
+    expect(st().selection).toEqual({ knot: 'a', cstId: no.cstId });
+    const n = st().focus!.n;
+    st().select({ knot: 'a' });
+    expect(st().focus!.n).toBe(n);
+    st().select(null);
+    expect(st().selection).toBeNull();
+    st().setPanels({ problemsOpen: false });
+    expect(st().panels.problemsOpen).toBe(false);
+    st().setPanels({ problemsOpen: true });
+  });
+});

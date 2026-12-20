@@ -13,7 +13,9 @@ import {
   type FileKey,
   type Sources,
 } from '../edits';
+import type { CompilerMessage } from '../compiler/compile';
 import type { LayoutResult } from '../layout/elk';
+import type { Severity } from '../syntax';
 import type { AdapterKind } from '../storage/adapter';
 import type { ExternalChange, SaveStatus } from '../storage/autosave';
 import type { Snapshot } from '../storage/history';
@@ -66,6 +68,24 @@ export interface CompareSpec {
 
 export const UNDO_LIMIT = 300;
 
+export interface CompileState {
+  status: 'idle' | 'running' | 'ok' | 'error';
+  messages: CompilerMessage[];
+  /** The ink the messages are for (they may lag behind while typing). */
+  ink?: string;
+}
+
+/** The selected item (or scene). */
+export interface Selection {
+  knot: string;
+  cstId?: number;
+}
+
+export interface PanelState {
+  problemsOpen: boolean;
+  filter: Record<Severity, boolean>;
+}
+
 export interface AppState {
   sources: Sources | null;
   story?: StoryInfo;
@@ -81,6 +101,11 @@ export interface AppState {
   versionsOpen: boolean;
   compare?: CompareSpec;
   viewSettings: ViewSettings;
+  compile: CompileState;
+  selection: Selection | null;
+  /** A request for the canvas to centre on something (n makes repeats distinct). */
+  focus?: Selection & { n: number };
+  panels: PanelState;
   /** Selected tab per condition block (`<scene>#<index>`). */
   condTabs: Record<string, number>;
   layout: LayoutState;
@@ -98,10 +123,18 @@ export interface AppState {
   setViewSetting<K extends keyof ViewSettings>(key: K, value: ViewSettings[K]): void;
   setCondTab(key: string, tab: number): void;
   setLayout(layout: LayoutState): void;
+  /** Selects an item (or scene), opens the condition tabs it's in, and centres it. */
+  select(selection: Selection | null, centre?: boolean): void;
+  setPanels(patch: Partial<PanelState>): void;
 }
 
 const VIEW_KEY = 'story-graph:view';
 const TABS_KEY = 'story-graph:tabs';
+const PANELS_KEY = 'story-graph:panels';
+const DEFAULT_PANELS: PanelState = {
+  problemsOpen: true,
+  filter: { error: true, warning: true, info: true },
+};
 
 const DEFAULT_VIEW: ViewSettings = { backEdges: 'chips', showLogic: true, minimap: false };
 
@@ -122,6 +155,8 @@ function save(key: string, value: unknown) {
   }
 }
 
+let focusSeq = 0;
+
 const push = (stack: UndoEntry[], entry: UndoEntry) => [...stack, entry].slice(-UNDO_LIMIT);
 
 let toastSeq = 0;
@@ -134,6 +169,9 @@ export const useStore = create<AppState>()((set, get) => ({
   save: { status: 'saved' },
   versionsOpen: false,
   viewSettings: load(VIEW_KEY, DEFAULT_VIEW),
+  compile: { status: 'idle', messages: [] },
+  selection: null,
+  panels: load(PANELS_KEY, DEFAULT_PANELS),
   condTabs: load<Record<string, number>>(TABS_KEY, {}),
   layout: { status: 'idle' },
 
@@ -149,6 +187,9 @@ export const useStore = create<AppState>()((set, get) => ({
       compare: undefined,
       save: { status: story.canWrite ? 'saved' : 'browser' },
       layout: { status: 'idle' },
+      compile: { status: 'idle', messages: [] },
+      selection: null,
+      focus: undefined,
     });
   },
   closeStory() {
@@ -163,6 +204,9 @@ export const useStore = create<AppState>()((set, get) => ({
       compare: undefined,
       versionsOpen: false,
       layout: { status: 'idle' },
+      compile: { status: 'idle', messages: [] },
+      selection: null,
+      focus: undefined,
     });
   },
   dispatch(op) {
@@ -229,5 +273,27 @@ export const useStore = create<AppState>()((set, get) => ({
   },
   setLayout(layout) {
     set({ layout });
+  },
+  select(selection, centre = false) {
+    if (!selection) {
+      set({ selection: null });
+      return;
+    }
+    const place =
+      selection.cstId !== undefined
+        ? get().derived?.view.itemPlaces.get(selection.cstId)
+        : undefined;
+    if (place && place.tabs.length > 0) {
+      const condTabs = { ...get().condTabs };
+      for (const t of place.tabs) condTabs[t.tabKey] = t.tab;
+      save(TABS_KEY, condTabs);
+      set({ condTabs });
+    }
+    set({ selection, ...(centre ? { focus: { ...selection, n: ++focusSeq } } : {}) });
+  },
+  setPanels(patch) {
+    const panels = { ...get().panels, ...patch };
+    save(PANELS_KEY, panels);
+    set({ panels });
   },
 }));

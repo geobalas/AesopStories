@@ -155,3 +155,26 @@ describe('moveCards with pins', () => {
     expect(run(KNOTS, op)).toBe(`${KNOTS}\n${H}\n// @layout v1\n// @pos a 1 1\n// @pos b 9 9\n`);
   });
 });
+
+describe('removeLayoutLines', () => {
+  const ids = (ink: string, pred: (text: string) => boolean) =>
+    parse(ink)
+      .cst.layout!.entries.filter((e) => pred(e.text))
+      .map((e) => e.id);
+  const remove = (ink: string, pred: (text: string) => boolean) =>
+    run(ink, { type: 'removeLayoutLines', cstIds: ids(ink, pred) });
+
+  it('deletes whole lines and keeps the rest', () => {
+    const s = `${KNOTS}${H}\n// @pos gone 1 1\n// @pos a 0 0\n// @pos old 2 2\n`;
+    expect(remove(s, (t) => t.includes('gone') || t.includes('old'))).toBe(
+      `${KNOTS}${H}\n// @pos a 0 0\n`,
+    );
+  });
+
+  it('handles adjacent lines and a last line without a terminator, and never deletes the header', () => {
+    const s = `${KNOTS}${H}\r\n// @pos a 0 0\r\n// @pos x 1 1\r\n// @pos y 2 2`;
+    expect(remove(s, (t) => / [xy] /.test(t) || t.startsWith(H))).toBe(
+      `${KNOTS}${H}\r\n// @pos a 0 0`,
+    );
+  });
+});

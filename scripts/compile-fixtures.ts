@@ -5,13 +5,16 @@
  *   npx tsx scripts/compile-fixtures.ts [fixturesDir]
  *
  * Only files named `story.ink` are compiled; parser-only fixtures such as
- * `syntax-torture.ink` are skipped on purpose.
+ * `syntax-torture.ink`, and folders with an `expected-problems.txt` (broken on
+ * purpose), are skipped.
  */
-import { readdirSync, readFileSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-// See docs/DECISIONS.md: `inkjs/full` is the entry point that includes the compiler.
-import { Compiler, CompilerOptions } from 'inkjs/full';
+import { compileInk as compile } from '../src/compiler/compile';
+
+/** Marks a fixture folder that is meant to have problems. */
+export const EXPECTED_PROBLEMS = 'expected-problems.txt';
 
 export interface CompileResult {
   file: string;
@@ -27,30 +30,14 @@ export function findStoryFiles(dir: string): string[] {
     if (entry.isDirectory()) out.push(...findStoryFiles(full));
     else if (entry.isFile() && entry.name === 'story.ink') out.push(full);
   }
-  return out.sort();
+  // Fixtures with an expected-problems list are broken on purpose (validation tests).
+  return out.filter((f) => !existsSync(join(dirname(f), EXPECTED_PROBLEMS))).sort();
 }
 
 export function compileInk(source: string, file: string): CompileResult {
-  const errors: string[] = [];
-  const warnings: string[] = [];
-  const authorMessages: string[] = [];
-  // ErrorType: 0 = Author, 1 = Warning, 2 = Error. With an error handler set,
-  // the compiler reports every problem through it instead of only throwing.
-  const handler = (message: string, type: number) => {
-    if (type === 2) errors.push(message);
-    else if (type === 1) warnings.push(message);
-    else authorMessages.push(message);
-  };
-  // sourceFilename stays null: setting it makes the compiler try to resolve the
-  // file through a FileHandler, which a single in-memory source doesn't need.
-  const options = new CompilerOptions(null, [], false, handler, null);
-  try {
-    new Compiler(source, options).Compile();
-  } catch (e) {
-    // "Compilation failed." is thrown after errors were already reported.
-    if (errors.length === 0) errors.push(`Compiler threw: ${(e as Error).message}`);
-  }
-  return { file, errors, warnings, authorMessages };
+  const { messages } = compile(source);
+  const pick = (sev: string) => messages.filter((m) => m.severity === sev).map((m) => m.raw);
+  return { file, errors: pick('error'), warnings: pick('warning'), authorMessages: pick('todo') };
 }
 
 function main(argv: string[]): number {

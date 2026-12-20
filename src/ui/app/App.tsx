@@ -1,12 +1,40 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../../state/store';
 import { Canvas } from '../canvas/Canvas';
-import { CompareDialog, VersionsPanel } from '../panels';
+import {
+  CompareDialog,
+  ProblemsByKnotContext,
+  ProblemsPanel,
+  VersionsPanel,
+  groupByKnot,
+  useProblems,
+} from '../panels';
 import { StartScreen } from '../start';
 import { Banners, Toast } from './Banners';
 import { memoryReady, session } from './sessionInstance';
 import { TopBar } from './TopBar';
+import { useCompiler } from './useCompiler';
 import { useSessionEvents } from './useSessionEvents';
+
+function Editor() {
+  useCompiler();
+  const problems = useProblems();
+  const byKnot = useMemo(() => groupByKnot(problems), [problems]);
+  return (
+    <ProblemsByKnotContext.Provider value={byKnot}>
+      <TopBar problems={problems} />
+      <Banners />
+      <div className="workspace">
+        <div className="main-column">
+          <Canvas />
+          <ProblemsPanel problems={problems} />
+        </div>
+        <VersionsPanel />
+      </div>
+      <CompareDialog />
+    </ProblemsByKnotContext.Provider>
+  );
+}
 
 export function App() {
   const hasStory = useStore((s) => s.sources !== null);
@@ -24,19 +52,7 @@ export function App() {
   if (!ready) return <div className="app" />;
   return (
     <div className="app">
-      {hasStory ? (
-        <>
-          <TopBar />
-          <Banners />
-          <div className="workspace">
-            <Canvas />
-            <VersionsPanel />
-          </div>
-          <CompareDialog />
-        </>
-      ) : (
-        <StartScreen />
-      )}
+      {hasStory ? <Editor /> : <StartScreen />}
       <Toast />
     </div>
   );

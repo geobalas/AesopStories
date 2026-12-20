@@ -115,3 +115,35 @@ export function setPositionsPatches(
   }
   return patches;
 }
+
+/**
+ * Patches that delete whole layout-block lines (LAY001 "Remove"). The header
+ * is never deleted. Deleting the last line, which has no terminator, also
+ * removes the line ending before it.
+ */
+export function removeLayoutLinesPatches(
+  src: string,
+  doc: DocumentNode,
+  cstIds: readonly number[],
+): TextPatch[] {
+  const entries = doc.layout?.entries ?? [];
+  const wanted = new Set(cstIds);
+  const ranges: Array<[number, number]> = [];
+  for (const e of entries) {
+    if (!wanted.has(e.id) || e.isHeader) continue;
+    ranges.push([e.span.start, e.span.end]);
+  }
+  ranges.sort((a, b) => a[0] - b[0]);
+  const merged: Array<[number, number]> = [];
+  for (const r of ranges) {
+    const last = merged.at(-1);
+    if (last && r[0] <= last[1]) last[1] = Math.max(last[1], r[1]);
+    else merged.push([...r]);
+  }
+  // Removing the file's last lines: keep its "no final newline" style.
+  const last = merged.at(-1);
+  if (last && last[1] === src.length && eolLength(src) === 0 && last[0] > 0) {
+    last[0] -= src.slice(last[0] - 2, last[0]) === '\r\n' ? 2 : 1;
+  }
+  return merged.map(([start, end]) => ({ file: 'ink', start, end, text: '' }));
+}

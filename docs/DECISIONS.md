@@ -87,3 +87,23 @@ One line of reasoning per decision. Newest at the bottom of each section.
 - **The stage-0 unit test that rendered the app in Node was removed**: the app now needs browser APIs at start-up; the Playwright smoke test covers the shell.
 - **The folder adapter is tested in a real browser** against the origin private file system (same handle API), in addition to the manual checklist.
 - **The back-edge, logic and minimap toggles moved into a "View" menu** in the top bar, to make room for save status, undo/redo, Tidy up and Versions.
+
+## Stage 5: Problems and compiler
+
+- **Quick fixes still to come** (their ops belong to later stages): *Create scene* for FLOW001 (stage 7), *Create character* for TAG002 and *Create ending* for TAG006 (stage 9). Those problems show no button yet. *Remove* for LAY001 works now (`removeLayoutLines` op).
+- **Lenient JSON reading:** when `characters.json` / `endings.json` fails the schema (JSON001), entries that still have a usable id are used for TAG002/TAG006/CON checks, so one bad colour doesn't flag every message. If the file can't be parsed at all, those checks are skipped.
+- **Problems are computed in `derive`**, together with the view, so they are always in step with the source. Compiler problems come from the worker and are merged in the UI; they may lag behind by up to the 500 ms debounce plus compile time.
+- **Compiler line mapping:** a message's line maps to the innermost model item that covers that line, otherwise to the scene, otherwise to the line alone. `TODO:` author messages from inkjs are ignored (they're comments to the writer, not problems).
+- **TAG004 vs TAG005:** a bad duration value is TAG004. A busy reason with a colon (a 3rd value that isn't a duration and starts with a non-digit, or more than 3 values) is TAG005, with the message suggesting a dash or space. Anything else with the wrong number of values is TAG005.
+- **TAG007 only checks known tags** (two `# sparkle` tags are just an unknown tag, TAG003).
+- **TAG001 skips lines joined with glue (`<>`)**: they form one message with the sender on one of the lines.
+- **FLOW003 treats raw Ink and threads as ending the scene** (the editor can't tell what they do, so it doesn't guess). Scenes with parameters are skipped. A scene with no body of its own is checked from its first section; other sections are checked separately.
+- **FLOW005 is per group of replies** (consecutive choices at one level), not per scene.
+- **CHO001 only for plain labels** (`* Hello`). `* [Hi] there` is a deliberate Ink idiom and isn't flagged.
+- **An `@root` line naming a missing scene is reported as LAY001** too, with the same Remove fix.
+- **CON001 follows paths within a scene:** a kill inside one reply or one condition branch only affects what follows on that path; after a rejoin point or a condition, the contact counts as dead only if every path killed them. A message on the same line as the kill is fine (last words).
+- **CON003 is reported once per contact**, at their first message.
+- **`fixtures/broken/` is excluded from `npm run compile-fixtures`** (any folder with `expected-problems.txt`), because it is meant to fail.
+- **Selection:** clicking a problem selects its item (outlined), switches any condition tabs it is in, and centres the canvas on the item itself rather than the card top (cards can be tall). Clicking empty canvas clears the selection.
+- **Problems panel** sits under the canvas, open by default; its open/closed state and severity filters are remembered in the browser. Infos are labelled "notes" in the UI.
+- **Top-bar badge** shows errors + warnings (`⚠ n`), or `✓` when there are none; clicking it toggles the panel.

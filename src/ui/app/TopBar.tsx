@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useStore } from '../../state/store';
 import { SAVE_STATUS_TEXT } from '../../storage/autosave';
+import type { Problem } from '../../validation';
 import { tidyUp } from '../canvas/tidy';
 import { formatTime } from './format';
 import { session } from './sessionInstance';
@@ -73,7 +74,26 @@ function ViewMenu() {
   );
 }
 
-export function TopBar() {
+function ProblemsBadge({ problems }: { problems: Problem[] }) {
+  const panels = useStore((s) => s.panels);
+  const setPanels = useStore((s) => s.setPanels);
+  const errors = problems.filter((p) => p.severity === 'error').length;
+  const warnings = problems.filter((p) => p.severity === 'warning').length;
+  const n = errors + warnings;
+  return (
+    <button
+      type="button"
+      className={`btn badge-btn${errors > 0 ? ' has-errors' : n > 0 ? ' has-warnings' : ''}`}
+      data-testid="problems-badge"
+      title={`${errors} errors, ${warnings} warnings`}
+      onClick={() => setPanels({ problemsOpen: !panels.problemsOpen })}
+    >
+      {n > 0 ? `⚠ ${n}` : '✓'}
+    </button>
+  );
+}
+
+export function TopBar({ problems }: { problems: Problem[] }) {
   const story = useStore((s) => s.story);
   const undoLabel = useStore((s) => s.undoStack.at(-1)?.label);
   const redoLabel = useStore((s) => s.redoStack.at(-1)?.label);
@@ -118,6 +138,7 @@ export function TopBar() {
         </button>
       </span>
       <span className="spacer" />
+      <ProblemsBadge problems={problems} />
       <button
         type="button"
         className="btn"

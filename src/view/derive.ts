@@ -12,6 +12,7 @@ import {
 } from '../format/files';
 import { analyse, type Analysis } from '../semantics';
 import { parse, type ParseResult } from '../syntax';
+import { validate, type Problem, type ValidationInput } from '../validation';
 import { buildView, type StoryView } from './cards';
 
 export interface Derived {
@@ -20,6 +21,10 @@ export interface Derived {
   endings: FileParse<Endings>;
   analysis: Analysis;
   view: StoryView;
+  /** What the validation rules need (also used to locate compiler messages). */
+  validation: ValidationInput;
+  /** Rule problems (compiler problems are added separately, asynchronously). */
+  problems: Problem[];
 }
 
 export function derive(sources: Sources): Derived {
@@ -33,5 +38,23 @@ export function derive(sources: Sources): Derived {
     characters: chars,
     endings: endings.ok ? endings.value : undefined,
   });
-  return { parse: parsed, characters, endings, analysis, view };
+  const validation: ValidationInput = {
+    src: sources.ink,
+    doc: parsed.cst,
+    diagnostics: parsed.diagnostics,
+    analysis,
+    characters,
+    charactersText: sources.characters,
+    endings,
+    endingsText: sources.endings,
+  };
+  return {
+    parse: parsed,
+    characters,
+    endings,
+    analysis,
+    view,
+    validation,
+    problems: validate(validation),
+  };
 }

@@ -35,6 +35,8 @@ export interface TargetView {
 
 interface Base {
   key: string;
+  /** Model items this row shows (for selecting it from a problem). */
+  srcs?: number[];
 }
 
 export interface MessageView extends Base {
@@ -181,6 +183,13 @@ export interface StoryView {
   edges: EdgeView[];
   /** Handle id → enclosing condition tabs, for routing edges from hidden tabs. */
   handleAncestors: Map<string, HandleAncestors>;
+  /** Model item cstId → its card and enclosing condition tabs (outermost first). */
+  itemPlaces: Map<number, ItemPlace>;
+}
+
+export interface ItemPlace {
+  card: string;
+  tabs: Array<{ tabKey: string; tab: number }>;
 }
 
 export interface ViewInput {
@@ -238,6 +247,7 @@ class CardBuilder {
       names: Map<string, string>;
       endings?: Endings;
       handleAncestors: Map<string, HandleAncestors>;
+      itemPlaces: Map<number, ItemPlace>;
     },
   ) {}
 
@@ -395,6 +405,8 @@ class CardBuilder {
     const prevSender: { v?: string } = {};
     for (let i = 0; i < items.length; i++) {
       const it = items[i]!;
+      const first = i;
+      const start = out.length;
       switch (it.t) {
         case 'message':
           out.push(...this.message(it, owner, prevSender));
@@ -509,6 +521,15 @@ class CardBuilder {
           out.push({ key: `x${it.cstId}`, kind: 'raw', text: it.text.replace(/\r?\n$/, '') });
           break;
       }
+      // Remember which model items each new row shows, and where they sit.
+      const ids = items.slice(first, i + 1).map((x) => x.cstId);
+      const tabs = this.ancestors.map(({ tabKey, tab }) => ({ tabKey, tab }));
+      for (const id of ids) this.ctx.itemPlaces.set(id, { card: this.knot, tabs });
+      for (let v = start; v < out.length; v++) {
+        const view = out[v]!;
+        // Rows with their own cstId (messages, replies, conditions) are selected by it.
+        view.srcs = 'cstId' in view ? [view.cstId] : view.kind === 'fork' ? [] : ids;
+      }
     }
     return out;
   }
@@ -528,6 +549,7 @@ export function buildView(input: ViewInput): StoryView {
     else edgesFrom.set(e.fromItem, [e]);
   }
   const handleAncestors = new Map<string, HandleAncestors>();
+  const itemPlaces = new Map<number, ItemPlace>();
   const laneId = (knot: string) => graph.lanes.get(knot) ?? UNASSIGNED_LANE;
   const laneColor = (lane: string) => colors.get(lane) ?? UNKNOWN_COLOR;
 
@@ -542,6 +564,7 @@ export function buildView(input: ViewInput): StoryView {
       names,
       endings: input.endings,
       handleAncestors,
+      itemPlaces,
     });
     const items = b.items(k.body, undefined);
     for (const s of k.stitches) {
@@ -617,5 +640,5 @@ export function buildView(input: ViewInput): StoryView {
       };
     });
 
-  return { cards, lanes, edges, handleAncestors };
+  return { cards, lanes, edges, handleAncestors, itemPlaces };
 }

@@ -1,0 +1,26 @@
+# Every problem fixtures/broken must produce: <rule> <file>:<line>.
+# Compiler problems (INK…) come from inkjs. Lines starting with # are comments.
+SYN001 ink:21
+TAG001 ink:10
+TAG002 ink:11
+TAG003 ink:16
+TAG004 ink:13
+TAG005 ink:14
+TAG006 ink:36
+TAG007 ink:15
+FLOW001 ink:25
+FLOW002 ink:44
+FLOW003 ink:44
+FLOW004 ink:29
+FLOW005 ink:41
+CHO001 ink:24
+STATE001 ink:2
+STATE002 ink:3
+CON001 ink:35
+CON002 ink:17
+CON003 ink:45
+LAY001 ink:51
+JSON001 characters:1
+INK001 ink:21
+INK001 ink:25
+INK002 ink:46

@@ -201,3 +201,30 @@ describe('view model: edge cases', () => {
     expect(humanizeCondition('a != 1  and  b')).toBe('a is not 1 and b');
   });
 });
+
+describe('view model: item places', () => {
+  it('knows the card and condition tabs of every item', () => {
+    const d = deriveFixture('fixtures/anna');
+    const knot = d.analysis.story.knots.find((k) => k.name === 'a_barricade')!;
+    const cond = knot.body[0]!;
+    expect(cond.t).toBe('cond');
+    if (cond.t !== 'cond') return;
+    const later = cond.branches[1]!.body[0]!;
+    expect(d.view.itemPlaces.get(later.cstId)).toEqual({
+      card: 'a_barricade',
+      tabs: [{ tabKey: 'a_barricade#0', tab: 1 }],
+    });
+    expect(d.view.itemPlaces.get(cond.cstId)).toEqual({ card: 'a_barricade', tabs: [] });
+  });
+
+  it('rows carry the model items they show', () => {
+    const v = deriveSrc(
+      '=== k ===\nHi # from:x # busy:x:nap:5m\n# ending:home\n-> END\n* [a] -> k\n* [b] -> k\n',
+    ).view;
+    const [msg, wait, end, a, b] = v.cards[0]!.items;
+    expect(end!.srcs).toHaveLength(2);
+    expect(a!.srcs).toEqual([(a as ReplyView).cstId]);
+    expect(b!.srcs).toEqual([(b as ReplyView).cstId]);
+    expect(wait!.srcs).toEqual(msg!.srcs);
+  });
+});

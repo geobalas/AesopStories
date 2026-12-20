@@ -14,6 +14,7 @@ export default defineConfig({
         'src/storage/fsAccess.ts',
         'src/storage/idb.ts',
         'src/layout/elkClient.ts',
+        'src/compiler/client.ts',
       ],
     },
   },

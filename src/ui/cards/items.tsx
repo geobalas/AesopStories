@@ -13,6 +13,10 @@ import { useFocusScene } from '../canvas/focus';
 
 const WAIT_ICONS = { delay: '⏱', busy: '⏸', free: '▶', offline: '⏻' } as const;
 
+/** `data-cst` value: the model items a row shows, for selection highlighting. */
+const cst = (item: ItemView): string | undefined =>
+  item.srcs && item.srcs.length > 0 ? item.srcs.join(' ') : undefined;
+
 function SourceHandle({ id }: { id?: string }) {
   if (!id) return null;
   return (
@@ -73,6 +77,7 @@ function Message({ item }: { item: MessageView }) {
     <div
       className="item bubble message"
       data-testid="message"
+      data-cst={cst(item)}
       style={{
         background: `color-mix(in srgb, ${item.color} 18%, transparent)`,
         borderLeftColor: item.color,
@@ -99,7 +104,12 @@ function Reply({ item }: { item: ReplyView }) {
           if {item.condition}
         </div>
       ) : null}
-      <div className="bubble reply" data-testid="reply" style={{ position: 'relative' }}>
+      <div
+        className="bubble reply"
+        data-testid="reply"
+        data-cst={cst(item)}
+        style={{ position: 'relative' }}
+      >
         <span>{item.label}</span>
         {item.once ? (
           <span className="once" title="Disappears after use">
@@ -147,7 +157,7 @@ function Cond({ item }: { item: CondView }) {
   const index = Math.min(selected, item.tabs.length - 1);
   const tab = item.tabs[index];
   return (
-    <div className="item cond" data-testid="cond">
+    <div className="item cond" data-testid="cond" data-cst={cst(item)}>
       <div className="cond-tabs" role="tablist">
         {item.tabs.map((t, i) => (
           <button
@@ -192,7 +202,7 @@ function Item({ item }: { item: ItemView }) {
       return <Message item={item} />;
     case 'wait':
       return (
-        <div className="item wait">
+        <div className="item wait" data-cst={cst(item)}>
           {WAIT_ICONS[item.icon]} {item.text}
         </div>
       );
@@ -203,37 +213,54 @@ function Item({ item }: { item: ItemView }) {
     case 'cond':
       return <Cond item={item} />;
     case 'fact':
-      return <div className="item fact">{item.text}</div>;
+      return (
+        <div className="item fact" data-cst={cst(item)}>
+          {item.text}
+        </div>
+      );
     case 'logic':
-      return showLogic ? <div className="item logic">{item.text}</div> : null;
+      return showLogic ? (
+        <div className="item logic" data-cst={cst(item)}>
+          {item.text}
+        </div>
+      ) : null;
     case 'divert':
       return (
         <div
           className={`item divert${item.target.conditional ? ' conditional' : ''}${item.target.kind === 'missing' ? ' missing' : ''}`}
+          data-cst={cst(item)}
         >
           <Target target={item.target} />
           <SourceHandle id={item.handle} />
         </div>
       );
     case 'end':
-      return <div className="item end">■ {item.text}</div>;
+      return (
+        <div className="item end" data-cst={cst(item)}>
+          ■ {item.text}
+        </div>
+      );
     case 'chips':
       return (
-        <div className="item">
+        <div className="item" data-cst={cst(item)}>
           <Chips chips={item.chips} />
           <SourceHandle id={item.handle} />
         </div>
       );
     case 'raw':
       return (
-        <pre className="item raw" title="Ink the editor doesn't model">
+        <pre className="item raw" title="Ink the editor doesn't model" data-cst={cst(item)}>
           {item.text}
         </pre>
       );
     case 'section':
       return <div className="item section">§ {item.name}</div>;
     case 'rejoin':
-      return <div className="item rejoin">{item.label ? `rejoin (${item.label})` : 'rejoin'}</div>;
+      return (
+        <div className="item rejoin" data-cst={cst(item)}>
+          {item.label ? `rejoin (${item.label})` : 'rejoin'}
+        </div>
+      );
   }
 }
 
