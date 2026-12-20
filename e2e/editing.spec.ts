@@ -114,3 +114,35 @@ test('compact cards keep problem dots, and a clicked problem shows its item', as
   await expect(reply).toHaveCSS('outline-style', 'solid');
   await expect(reply).toBeInViewport();
 });
+
+test('an open insert menu sits above the other "+" buttons, which stay hidden', async ({
+  page,
+}) => {
+  await openFixture(page, 'anna');
+  await focusCard(page, 'start');
+  const plus = page.locator('[data-scene="start"] .insert-gap:not(.disabled) .insert-plus');
+  await plus.first().click({ force: true });
+  const items = page.locator('.insert-menu button');
+  for (let j = 0; j < (await items.count()); j++) {
+    await items.nth(j).hover();
+    const onTop = await items.nth(j).evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+    });
+    expect(onTop).toBe(true);
+  }
+  await expect(page.locator('.insert-gap:not(.open) .insert-plus').nth(1)).toHaveCSS(
+    'pointer-events',
+    'none',
+  );
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          [...document.querySelectorAll('.insert-gap:not(.open) .insert-plus')].filter(
+            (b) => getComputedStyle(b).opacity !== '0',
+          ).length,
+      ),
+    )
+    .toBe(0);
+});

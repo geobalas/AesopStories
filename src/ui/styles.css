@@ -1039,6 +1039,18 @@ button {
 .insert-gap.disabled {
   pointer-events: none;
 }
+/* An open menu sits above the other "+" rows, which stay hidden and inert
+   while it's open (they'd otherwise show through and over the menu). */
+.insert-gap.open {
+  z-index: 20;
+}
+.card:has(.insert-gap.open) .insert-gap:not(.open) {
+  pointer-events: none;
+}
+.card:has(.insert-gap.open) .insert-gap:not(.open) .insert-plus,
+.card:has(.insert-gap.open) .insert-gap:not(.open)::after {
+  opacity: 0;
+}
 .insert-gap::before {
   content: '';
   position: absolute;
