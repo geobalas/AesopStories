@@ -6,7 +6,16 @@ import { TAG_SPECS, type ArgKind } from '../../format/contract';
 import type { Character } from '../../format/files';
 import type { Tag } from '../../semantics';
 import { ContactSelect, DurationField, TextField } from './fields';
-import { addTag, newTagBody, removeTagByRef, setTagByRef, tagBody, type TagRef } from './model';
+import {
+  addTag,
+  longestVariant,
+  newTagBody,
+  removeTagByRef,
+  setTagByRef,
+  tagBody,
+  trimOptional,
+  type TagRef,
+} from './model';
 
 const ARG_LABEL: Record<ArgKind, string> = {
   contact: 'Contact',
@@ -58,15 +67,12 @@ function TagRow({
       </div>
     );
   }
-  // The variant that matches, else the one with as many arguments as written.
-  const variant =
-    spec.variants[tag.variant ?? -1] ??
-    spec.variants.find((v) => v.args.length === tag.args.length) ??
-    spec.variants.at(-1)!;
-  const kinds: ArgKind[] = [...variant.args];
+  // Every field the tag can take (e.g. busy's optional duration), so an
+  // optional value can be added; empty optional values at the end aren't written.
+  const kinds: ArgKind[] = [...longestVariant(spec.variants).args];
   const set = (i: number, value: string, merge?: string) => {
     const args = kinds.map((_, j) => (j === i ? value : (tag.args[j] ?? '')));
-    setTagByRef(tref, tagBody(tag.name, args), merge);
+    setTagByRef(tref, tagBody(tag.name, trimOptional(spec.variants, args)), merge);
   };
   return (
     <div className="tag-row" data-testid="tag-row" data-tag={tag.name}>

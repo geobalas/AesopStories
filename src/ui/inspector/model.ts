@@ -3,7 +3,7 @@
  * change after every edit) and dispatches an EditOp.
  */
 import type { EditOp } from '../../edits';
-import { tagSpec } from '../../format/contract';
+import { tagSpec, type ArgKind } from '../../format/contract';
 import type { Character } from '../../format/files';
 import type { Item, MessageItem, Tag, TagLineItem } from '../../semantics';
 import { findItem } from '../../state/editing';
@@ -95,4 +95,18 @@ export function newTagBody(
     }
   });
   return tagBody(name, args);
+}
+
+export type Variants = ReadonlyArray<{ args: readonly ArgKind[] }>;
+
+export function longestVariant(variants: Variants) {
+  return variants.reduce((a, b) => (b.args.length > a.args.length ? b : a));
+}
+
+/** Drops empty values at the end while a shorter variant still fits. */
+export function trimOptional(variants: Variants, args: string[]): string[] {
+  const lengths = new Set(variants.map((v) => v.args.length));
+  const out = [...args];
+  while (out.length > 0 && out.at(-1) === '' && lengths.has(out.length - 1)) out.pop();
+  return out;
 }

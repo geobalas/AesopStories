@@ -176,13 +176,41 @@ describe('addItem', () => {
         item: msg('Yes'),
       })).ink,
     ).toBe('=== e ===\n{x:\n    Yes # from:sam\n- else:\n    No # from:sam\n}\n');
+    const open = S.replace('-> END\n', '');
     expect(
-      run(S, (f) => ({
+      run(open, (f) => ({
         type: 'addItem',
         at: { container: f.container('=== a'), where: 'end' },
         item: msg('Bye'),
       })).ink,
-    ).toBe(S + 'Bye # from:sam\n');
+    ).toBe(open + 'Bye # from:sam\n');
+  });
+
+  it('does not add after a line that leaves the scene (it would never be shown)', () => {
+    const E = `=== a ===
+Bye. # from:sam
+# ending:gone
+-> END
+=== b ===
+Go on. -> a # from:sam
+`;
+    const add = (at: Parameters<typeof run>[1]) =>
+      run(E, (f) => ({ type: 'addItem', at: at(f), item: msg('x') }) as never).changed;
+    expect(add((f) => ({ cstId: f.item('-> END'), where: 'after' }) as never)).toBe(false);
+    expect(add((f) => ({ container: f.container('=== a'), where: 'end' }) as never)).toBe(false);
+    expect(add((f) => ({ cstId: f.item('Go on.'), where: 'after' }) as never)).toBe(false);
+    expect(add((f) => ({ container: f.container('=== b'), where: 'end' }) as never)).toBe(false);
+    // Before the divert (e.g. last words before the ending) is fine.
+    expect(add((f) => ({ cstId: f.item('-> END'), where: 'before' }) as never)).toBe(true);
+    expect(add((f) => ({ cstId: f.item('# ending'), where: 'before' }) as never)).toBe(true);
+    // In S, the reply body ends in `-> b`: nothing can follow it in that body.
+    expect(
+      run(S, (f) => ({
+        type: 'addItem',
+        at: { cstId: f.item('    -> b'), where: 'after' },
+        item: msg('x'),
+      })).changed,
+    ).toBe(false);
   });
 
   it('refuses empty messages', () => {

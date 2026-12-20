@@ -1029,8 +1029,11 @@ button {
 .inline-editor::placeholder {
   color: var(--muted);
 }
-/* The "+" between items takes no space (its negative margin cancels one gap). */
+/* The "+" between items takes no space (its negative margin cancels one gap).
+   It sits after the flex gap that follows the previous item, so the middle of
+   that gap is half a gap above it: --gap-mid. */
 .insert-gap {
+  --gap-mid: calc(var(--item-gap, 6px) / -2);
   position: relative;
   height: 0;
   margin-bottom: calc(-1 * var(--item-gap, 6px));
@@ -1056,14 +1059,15 @@ button {
   position: absolute;
   left: 0;
   right: 0;
-  top: calc(var(--item-gap, 6px) / 2 - 5px);
+  top: calc(var(--gap-mid) - 5px);
   height: 10px;
 }
 .insert-plus {
   position: absolute;
   left: 50%;
-  top: calc(var(--item-gap, 6px) / 2);
+  top: var(--gap-mid);
   transform: translate(-50%, -50%);
+  z-index: 1; /* above its line */
   width: 18px;
   height: 18px;
   padding: 0;
@@ -1073,6 +1077,7 @@ button {
   color: var(--accent);
   font-size: 13px;
   line-height: 15px;
+  box-shadow: 0 0 0 2px var(--panel); /* sits cleanly over bubble edges */
   cursor: pointer;
   opacity: 0;
   transition: opacity 0.1s;
@@ -1082,7 +1087,7 @@ button {
   position: absolute;
   left: 8px;
   right: 8px;
-  top: calc(var(--item-gap, 6px) / 2);
+  top: var(--gap-mid);
   border-top: 1px solid var(--accent);
   opacity: 0;
   pointer-events: none;
@@ -1097,7 +1102,7 @@ button {
 .insert-menu {
   position: absolute;
   left: 50%;
-  top: calc(var(--item-gap, 6px) / 2 + 12px);
+  top: calc(var(--gap-mid) + 12px);
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
@@ -1313,4 +1318,26 @@ button {
   align-items: center;
   gap: 6px;
   margin: 6px 0;
+}
+
+/* React Flow's own controls (zoom buttons, attribution) follow the app theme. */
+.react-flow {
+  --xy-controls-button-background-color: var(--panel);
+  --xy-controls-button-background-color-hover: var(--panel-2);
+  --xy-controls-button-color: var(--text);
+  --xy-controls-button-color-hover: var(--text);
+  --xy-controls-button-border-color: var(--border);
+  --xy-controls-box-shadow: var(--shadow);
+  --xy-attribution-background-color: transparent;
+}
+.react-flow__controls {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.react-flow__controls-button svg {
+  fill: currentColor;
+}
+.react-flow__attribution a {
+  color: var(--muted);
 }

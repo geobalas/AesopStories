@@ -95,7 +95,24 @@ test('keys move and delete the selected message; the insert menu adds a status',
   await plus.click();
   await page.getByRole('menuitem', { name: 'Status: busy' }).click();
   await expect.poll(() => ink(page)).toContain('=== start ===\n# busy:anna:busy\nIs anyone there?');
-  await expect(page.getByTestId('tags-inspector')).toBeVisible();
+  const form = page.getByTestId('tags-inspector');
+  await expect(form).toBeVisible();
+  // A busy status added this way can be given a duration and a reason.
+  await form.getByRole('button', { name: '10m', exact: true }).click();
+  await expect.poll(() => ink(page)).toContain('\n# busy:anna:busy:10m\n');
+  await form.getByLabel('Reason').fill('checking');
+  await form.getByLabel('Reason').blur();
+  await expect.poll(() => ink(page)).toContain('\n# busy:anna:checking:10m\n');
+  await form.getByRole('button', { name: 'Clear', exact: true }).click();
+  await expect.poll(() => ink(page)).toContain('\n# busy:anna:checking\n');
+});
+
+test('no "+" after a line that ends the story', async ({ page }) => {
+  await openFixture(page, 'anna');
+  await focusCard(page, 'end_school');
+  const card = page.locator('[data-scene="end_school"]');
+  await expect(card.locator('.insert-gap').last()).toHaveClass(/disabled/);
+  await expect(card.locator('.insert-gap:not(.disabled)')).not.toHaveCount(0);
 });
 
 test('compact cards keep problem dots, and a clicked problem shows its item', async ({ page }) => {

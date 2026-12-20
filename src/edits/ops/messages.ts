@@ -107,6 +107,17 @@ function newLine(ctx: EditContext, indent: string, item: NewItem): string | unde
   return indent + text + tags.map((t) => tagText(ctx.tagStyle, t)).join('');
 }
 
+/**
+ * Whether the story always leaves at the end of this line (`-> END`,
+ * `-> scene`, or text ending in a divert): a line after it would never be shown.
+ * Tunnels and threads aren't modelled diverts (they're raw), so they don't count.
+ */
+function leavesFlow(n: CstNode | undefined): boolean {
+  if (!n) return false;
+  if (n.kind === 'DivertLine') return true;
+  return (n.kind === 'ContentLine' || n.kind === 'Gather') && n.divert !== undefined;
+}
+
 /** Where a line inserted at `anchor` goes, and its indentation. */
 function insertionPoint(
   ctx: EditContext,
@@ -121,9 +132,11 @@ function insertionPoint(
       // two replies it would become the first reply's body.
       if (n.kind === 'Gather') return undefined;
       if (n.kind === 'Choice' && items[index - 1]?.kind === 'Choice') return undefined;
+      if (leavesFlow(items[index - 1])) return undefined; // never reached
       return { at: n.span.start, indent: ctx.indent(n) };
     }
     if (n.kind === 'Choice') return undefined; // it would become the reply's body
+    if (leavesFlow(n)) return undefined; // never reached
     return { at: n.span.end, indent: ctx.indent(n) };
   }
   const c = ctx.node(anchor.container);
@@ -162,7 +175,7 @@ function insertionPoint(
     return { at, indent };
   }
   const last = items.at(-1)!;
-  if (last.kind === 'Choice') return undefined;
+  if (last.kind === 'Choice' || leavesFlow(last)) return undefined;
   return { at: last.span.end, indent: ctx.indent(last) };
 }
 
