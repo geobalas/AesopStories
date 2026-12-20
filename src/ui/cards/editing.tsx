@@ -3,7 +3,13 @@
  * the "+" insert menu between items. Components only dispatch EditOps.
  */
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { insertOptions, messageEditText, neighbourItem, type ItemAnchor } from '../../edits';
+import {
+  endingContainer,
+  insertOptions,
+  messageEditText,
+  neighbourItem,
+  type ItemAnchor,
+} from '../../edits';
 import { defaultSender, editContextOf, findItem } from '../../state/editing';
 import type { Character } from '../../format/files';
 import { useStore } from '../../state/store';
@@ -312,14 +318,24 @@ export function InsertGap({ anchor }: { anchor: ItemAnchor }) {
   // A number, not an object: store selectors must return stable values.
   const bits = useStore((s) => {
     if (!s.derived) return 0;
-    const o = insertOptions(editContextOf(s.derived), anchor);
-    return (o.lines ? 1 : 0) | (o.reply ? 2 : 0) | (o.leave ? 4 : 0) | (o.rejoin ? 8 : 0);
+    const ctx = editContextOf(s.derived);
+    const o = insertOptions(ctx, anchor);
+    const ending = !o.leave && endingContainer(ctx, anchor) !== undefined;
+    return (
+      (o.lines ? 1 : 0) |
+      (o.reply ? 2 : 0) |
+      (o.leave ? 4 : 0) |
+      (o.rejoin ? 8 : 0) |
+      (ending ? 16 : 0)
+    );
   });
   const options = {
     lines: (bits & 1) > 0,
     reply: (bits & 2) > 0,
     leave: (bits & 4) > 0,
     rejoin: (bits & 8) > 0,
+    /** Name the ending of the `-> END` that closes this scene or reply. */
+    ending: (bits & 16) > 0,
   };
   const [open, setOpen] = useState(false);
   const [panel, setPanel] = useState<Panel>('main');
@@ -387,14 +403,14 @@ export function InsertGap({ anchor }: { anchor: ItemAnchor }) {
                 ? item('rejoin', 'Rejoin point', () => addRejoinAt(knot, anchor.cstId))
                 : null}
               {options.leave ? (
-                <>
-                  <button type="button" role="menuitem" onClick={() => setPanel('scenes')}>
-                    Go to scene…
-                  </button>
-                  <button type="button" role="menuitem" onClick={() => setPanel('endings')}>
-                    Ending…
-                  </button>
-                </>
+                <button type="button" role="menuitem" onClick={() => setPanel('scenes')}>
+                  Go to scene…
+                </button>
+              ) : null}
+              {options.leave || options.ending ? (
+                <button type="button" role="menuitem" onClick={() => setPanel('endings')}>
+                  Ending…
+                </button>
               ) : null}
               {options.lines ? (
                 <button
@@ -429,9 +445,17 @@ export function InsertGap({ anchor }: { anchor: ItemAnchor }) {
             <EndingList
               onPick={(ending) => {
                 done();
-                useStore
-                  .getState()
-                  .dispatch({ type: 'addItem', at: anchor, item: { kind: 'ending', ending } });
+                const st = useStore.getState();
+                if (options.leave) {
+                  st.dispatch({ type: 'addItem', at: anchor, item: { kind: 'ending', ending } });
+                  return;
+                }
+                // Before the `-> END` that is already there.
+                const container = st.derived
+                  ? endingContainer(editContextOf(st.derived), anchor)
+                  : undefined;
+                if (container !== undefined)
+                  st.dispatch({ type: 'setEndingAt', container, id: ending });
               }}
             />
           )}
@@ -465,7 +489,7 @@ function EndingList({ onPick }: { onPick: (id: string) => void }) {
     <div className="menu-list" data-testid="ending-list">
       <div className="menu-title">Ending</div>
       {ids.length === 0 ? (
-        <p className="muted">No endings yet. Add one to endings.json first.</p>
+        <p className="muted">No endings yet. Add one under Endings, on the left.</p>
       ) : (
         ids.map((id) => (
           <button key={id} type="button" role="menuitem" onClick={() => onPick(id)}>

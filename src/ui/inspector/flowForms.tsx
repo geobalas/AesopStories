@@ -3,7 +3,15 @@
  * "go to scene" lines and scenes.
  */
 import { useId, useMemo, useState } from 'react';
-import { incomingRefs, isInkName, slugify, takenNames, uniqueName, type EditOp } from '../../edits';
+import {
+  endingNamedAt,
+  incomingRefs,
+  isInkName,
+  slugify,
+  takenNames,
+  uniqueName,
+  type EditOp,
+} from '../../edits';
 import type { ChoiceItem, DivertItem, DivertTarget, Item } from '../../semantics';
 import { defaultSender, editContextOf } from '../../state/editing';
 import type { Character } from '../../format/files';
@@ -17,6 +25,20 @@ import { runSelected } from './model';
 const targetValue = (t: DivertTarget | undefined) => t?.raw ?? '';
 
 const NEW_SCENE = '\u0000new';
+/** Picker values for "Ends the story with <ending>" (never a valid scene name). */
+const ENDING = '\u0000ending:';
+
+/** The ending named where the item ends the story (`# ending:` before its `-> END`). */
+function useEndingOf(cstId: number): string | undefined {
+  return useStore((s) => (s.derived ? endingNamedAt(editContextOf(s.derived), cstId) : undefined));
+}
+
+/** What a "Goes to" choice means: an ending, or a scene / END / nothing. */
+function goesTo(id: number, t: string, none: boolean): EditOp {
+  if (t.startsWith(ENDING)) return { type: 'setEnding', cstId: id, id: t.slice(ENDING.length) };
+  if (none && t === '') return { type: 'clearTarget', cstId: id };
+  return { type: 'setTarget', cstId: id, target: t };
+}
 
 /**
  * Picks where something goes: a scene, the end of the story, or (when
@@ -29,6 +51,7 @@ export function ScenePicker({
   onNew,
   allowNone,
   testId,
+  withEndings,
 }: {
   label: string;
   value: string;
@@ -36,11 +59,20 @@ export function ScenePicker({
   onNew?: () => void;
   allowNone?: boolean;
   testId?: string;
+  /** Also offer "Ends: <ending>" for each ending in endings.json. */
+  withEndings?: boolean;
 }) {
   const id = useId();
   const knots = useStore((s) => s.derived?.analysis.story.knots);
+  const endings = useStore((s) => (s.derived?.endings.ok ? s.derived.endings.value : undefined));
   const list = useMemo(() => (knots ?? []).map((k) => k.name), [knots]);
-  const known = value === '' || value === 'END' || value === 'DONE' || list.includes(value);
+  const endingIds = withEndings && endings ? Object.keys(endings) : [];
+  const known =
+    value === '' ||
+    value === 'END' ||
+    value === 'DONE' ||
+    list.includes(value) ||
+    (value.startsWith(ENDING) && endingIds.includes(value.slice(ENDING.length)));
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>
@@ -54,8 +86,23 @@ export function ScenePicker({
         }}
       >
         {allowNone ? <option value="">Continues below</option> : null}
-        {!known ? <option value={value}>{value} (not a scene)</option> : null}
+        {!known ? (
+          <option value={value}>
+            {value.startsWith(ENDING)
+              ? `Ends: ${value.slice(ENDING.length)} (not in endings.json)`
+              : `${value} (not a scene)`}
+          </option>
+        ) : null}
         <option value="END">Ends the story</option>
+        {endingIds.length > 0 ? (
+          <optgroup label="Ends the story with">
+            {endingIds.map((e) => (
+              <option key={e} value={ENDING + e}>
+                Ends: {endings![e]!.title || e}
+              </option>
+            ))}
+          </optgroup>
+        ) : null}
         {value === 'DONE' ? <option value="DONE">Stops here (DONE)</option> : null}
         <optgroup label="Scenes">
           {list.map((k) => (
@@ -110,6 +157,7 @@ export function ReplyForm({ item, knot }: { item: ChoiceItem; knot: string }) {
   // Mixed labels (`a [b] c`) and labels with `{…}` are edited as Ink.
   const asInk = item.labelStyle === 'mixed' || item.labelText.segments.some((s) => s.k !== 'text');
   const target = replyTarget(item);
+  const ending = useEndingOf(item.cstId);
   const messages = item.body.filter((b) => b.t === 'message').length;
   const setEditing = useStore((s) => s.setEditing);
   return (
@@ -146,16 +194,11 @@ export function ReplyForm({ item, knot }: { item: ChoiceItem; knot: string }) {
       </div>
       <ScenePicker
         label="Goes to"
-        value={targetValue(target)}
+        value={ending !== undefined ? ENDING + ending : targetValue(target)}
         allowNone
+        withEndings
         testId="reply-target"
-        onChange={(t) =>
-          runSelected((id): EditOp =>
-            t === ''
-              ? { type: 'clearTarget', cstId: id }
-              : { type: 'setTarget', cstId: id, target: t },
-          )
-        }
+        onChange={(t) => runSelected((id) => goesTo(id, t, true))}
         onNew={() => newSceneFrom(item.label || 'scene')}
       />
       <fieldset>
@@ -189,14 +232,16 @@ export function ReplyForm({ item, knot }: { item: ChoiceItem; knot: string }) {
 }
 
 export function DivertForm({ item }: { item: DivertItem }) {
+  const ending = useEndingOf(item.cstId);
   return (
     <div className="form" data-testid="divert-inspector">
-      <h3>Go to scene</h3>
+      <h3>{item.target.kind === 'end' ? 'End of the story' : 'Go to scene'}</h3>
       <ScenePicker
         label="Goes to"
-        value={targetValue(item.target)}
+        value={ending !== undefined ? ENDING + ending : targetValue(item.target)}
+        withEndings
         testId="divert-target"
-        onChange={(t) => runSelected((id) => ({ type: 'setTarget', cstId: id, target: t }))}
+        onChange={(t) => runSelected((id) => goesTo(id, t, false))}
         onNew={() => newSceneFrom('scene')}
       />
       <ItemActions />

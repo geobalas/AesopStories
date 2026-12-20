@@ -17,7 +17,7 @@ test('broken: every problem is listed, with the badge count and card dots', asyn
     /sev-error/,
   );
 
-  await page.getByTestId('problems').getByRole('button', { name: /notes/ }).click(); // hide infos
+  await page.getByTestId('problems').getByRole('button', { name: /tips/ }).click(); // hide infos
   await expect(rows).toHaveCount(19);
 });
 

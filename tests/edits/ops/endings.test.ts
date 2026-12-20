@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { applyPatches, computePatches, type EditOp, type Sources } from '../../../src/edits';
+import {
+  applyPatches,
+  computePatches,
+  EditContext,
+  endingContainer,
+  endingNamedAt,
+  type EditOp,
+  type ItemAnchor,
+  type Sources,
+} from '../../../src/edits';
 import { analyse } from '../../../src/semantics';
 import { parse } from '../../../src/syntax';
+import { expectAllStyles, finder, run as runInk, type Finder } from './helpers';
 
 const INK = [
   '=== a ===',
@@ -124,5 +134,235 @@ describe('add ending to a scene', () => {
     );
     expect(run('{}', op('c'), ink).changed).toBe(false);
     expect(run('{}', op('a'), INK).changed).toBe(false);
+  });
+});
+
+describe('endings where a reply, line or scene ends', () => {
+  const eq = (a: string, b: string) => expect(a).toBe(b);
+  const S = `=== a ===
+Hi # from:s
+* [Who are you?]
+    I'm Sam. # from:s
+    -> END
+* [Bye] -> END
+* [Later] -> hub
+* [Soon]
+    Ok. # from:s
+    -> hub
+* [Fine]
+    Fine. -> END # from:s
+- -> hub
+=== hub ===
+Back. # from:s
+-> END
+`;
+
+  it('the "+" at the end of a reply that ends the story adds the ending before its -> END', () => {
+    expectAllStyles(
+      S,
+      (f) => ({ type: 'setEndingAt', container: f.container('* [Who are you?]'), id: 'lost' }),
+      S.replace(
+        "    I'm Sam. # from:s\n    -> END",
+        "    I'm Sam. # from:s\n    # ending:lost\n    -> END",
+      ),
+      eq,
+    );
+  });
+
+  it('a reply written `* [Bye] -> END` gets the ending in its body', () => {
+    expectAllStyles(
+      S,
+      (f) => ({ type: 'setEndingAt', container: f.container('* [Bye]'), id: 'lost' }),
+      S.replace('* [Bye] -> END\n', '* [Bye]\n    # ending:lost\n    -> END\n'),
+      eq,
+    );
+  });
+
+  it('a message ending in -> END gets the ending tag on its line', () => {
+    const out = runInk(S, (f) => ({
+      type: 'setEndingAt',
+      container: f.container('* [Fine]'),
+      id: 'lost',
+    })).ink;
+    expect(out).toBe(S.replace('Fine. -> END # from:s', 'Fine. -> END # from:s # ending:lost'));
+  });
+
+  it('is refused where the reply goes on to a scene, or already names an ending', () => {
+    expect(
+      runInk(S, (f) => ({ type: 'setEndingAt', container: f.container('* [Later]'), id: 'x' }))
+        .changed,
+    ).toBe(false);
+    expect(
+      runInk(S, (f) => ({ type: 'setEndingAt', container: f.container('* [Soon]'), id: 'x' }))
+        .changed,
+    ).toBe(false);
+    const once = runInk(S, (f) => ({
+      type: 'setEndingAt',
+      container: f.container('* [Bye]'),
+      id: 'a',
+    })).ink;
+    expect(
+      runInk(once, (f) => ({ type: 'setEndingAt', container: f.container('* [Bye]'), id: 'b' }))
+        .changed,
+    ).toBe(false);
+  });
+
+  it('a condition branch ending in -> END', () => {
+    const src = `=== a ===\n{x:\n    Bye. # from:s\n    -> END\n}\nHi # from:s\n-> END\n`;
+    const out = runInk(src, (f) => ({
+      type: 'setEndingAt',
+      container: f.container('    Bye.', 'CondBranch'),
+      id: 'lost',
+    })).ink;
+    expect(out).toBe(
+      `=== a ===\n{x:\n    Bye. # from:s\n    # ending:lost\n    -> END\n}\nHi # from:s\n-> END\n`,
+    );
+  });
+
+  it('"Goes to → Ends: …" on a reply replaces where it went', () => {
+    expectAllStyles(
+      S,
+      (f) => ({ type: 'setEnding', cstId: f.container('* [Later]'), id: 'lost' }),
+      S.replace('* [Later] -> hub\n', '* [Later]\n    # ending:lost\n    -> END\n'),
+      eq,
+    );
+    expectAllStyles(
+      S,
+      (f) => ({ type: 'setEnding', cstId: f.container('* [Soon]'), id: 'lost' }),
+      S.replace('    Ok. # from:s\n    -> hub', '    Ok. # from:s\n    # ending:lost\n    -> END'),
+      eq,
+    );
+  });
+
+  it('"Goes to → Ends: …" on a reply that already ends changes the ending', () => {
+    const once = runInk(S, (f) => ({
+      type: 'setEnding',
+      cstId: f.container('* [Who are you?]'),
+      id: 'a',
+    })).ink;
+    expect(once).toBe(S.replace('    -> END\n* [Bye]', '    # ending:a\n    -> END\n* [Bye]'));
+    const twice = runInk(once, (f) => ({
+      type: 'setEnding',
+      cstId: f.container('* [Who are you?]'),
+      id: 'b',
+    })).ink;
+    expect(twice).toBe(S.replace('    -> END\n* [Bye]', '    # ending:b\n    -> END\n* [Bye]'));
+    expect(
+      runInk(twice, (f) => ({ type: 'setEnding', cstId: f.container('* [Who are you?]'), id: 'b' }))
+        .changed,
+    ).toBe(false);
+  });
+
+  it('"Goes to → Ends: …" on a reply that continues below', () => {
+    const src = `=== a ===\n* [Go]\n    Ok. # from:s\n- Next # from:s\n-> END\n`;
+    const out = runInk(src, (f) => ({
+      type: 'setEnding',
+      cstId: f.container('* [Go]'),
+      id: 'lost',
+    })).ink;
+    expect(out).toBe(
+      `=== a ===\n* [Go]\n    Ok. # from:s\n    # ending:lost\n    -> END\n- Next # from:s\n-> END\n`,
+    );
+  });
+
+  it('"Goes to → Ends: …" on a go-to line', () => {
+    const src = `=== a ===\nHi # from:s\n-> hub\n=== hub\nBack. # from:s\n-> END\n`;
+    expectAllStyles(
+      src,
+      (f) => ({ type: 'setEnding', cstId: f.item('-> hub'), id: 'lost' }),
+      `=== a ===\nHi # from:s\n# ending:lost\n-> END\n=== hub\nBack. # from:s\n-> END\n`,
+      eq,
+    );
+  });
+
+  it('going somewhere else drops the ending', () => {
+    const ended = runInk(S, (f) => ({
+      type: 'setEnding',
+      cstId: f.container('* [Later]'),
+      id: 'lost',
+    })).ink;
+    const back = runInk(ended, (f) => ({
+      type: 'setTarget',
+      cstId: f.container('* [Later]'),
+      target: 'hub',
+    })).ink;
+    expect(back).toBe(S.replace('* [Later] -> hub\n', '* [Later]\n    -> hub\n'));
+    const cleared = runInk(ended, (f) => ({
+      type: 'clearTarget',
+      cstId: f.container('* [Later]'),
+    })).ink;
+    expect(parse(cleared).cst.children.length).toBeGreaterThan(0);
+    expect(cleared).not.toContain('ending:lost');
+    const inline = runInk(S, (f) => ({
+      type: 'setEndingAt',
+      container: f.container('* [Fine]'),
+      id: 'x',
+    })).ink;
+    const moved = runInk(inline, (f) => ({
+      type: 'setTarget',
+      cstId: f.container('* [Fine]'),
+      target: 'hub',
+    })).ink;
+    expect(moved).toBe(S.replace('Fine. -> END # from:s', 'Fine. -> hub # from:s'));
+  });
+});
+
+describe('where the insert menu offers an ending', () => {
+  const src = `=== a ===
+* [Who]
+    I'm Sam. # from:s
+    -> END
+* [Hub]
+    Ok. # from:s
+    -> hub
+- Next # from:s
+* [Named]
+    # ending:home
+    -> END
+=== hub ===
+Hi # from:s
+`;
+  const at = (anchor: (f: Finder) => ItemAnchor) => {
+    const f = finder(src);
+    const ctx = new EditContext(src, f.cst, analyse(f.cst, src).story);
+    return endingContainer(ctx, anchor(f));
+  };
+
+  it('after the last item, or just before a closing -> END', () => {
+    const f = finder(src);
+    expect(at((g) => ({ cstId: g.item('    -> END'), where: 'after' }))).toBe(
+      f.container('* [Who]'),
+    );
+    expect(at((g) => ({ cstId: g.item("I'm Sam."), where: 'after' }))).toBe(f.container('* [Who]'));
+    expect(at((g) => ({ cstId: g.item('Hi #'), where: 'after' }))).toBe(
+      f.container('=== hub', 'Knot'),
+    );
+  });
+
+  it('just below a block of replies: the last reply, if it ends the story', () => {
+    const blk = `=== a ===\nHi # from:s\n* [A] -> hub\n* [B]\n    Ok. # from:s\n    -> END\n=== hub\nX # from:s\n-> END\n`;
+    const f = finder(blk);
+    const ctx = new EditContext(blk, f.cst, analyse(f.cst, blk).story);
+    expect(endingContainer(ctx, { cstId: f.container('* [B]'), where: 'after' })).toBe(
+      f.container('* [B]'),
+    );
+    const other = blk.replace('    -> END\n=== hub', '    -> hub\n=== hub');
+    const g = finder(other);
+    const ctx2 = new EditContext(other, g.cst, analyse(g.cst, other).story);
+    expect(endingContainer(ctx2, { cstId: g.container('* [B]'), where: 'after' })).toBeUndefined();
+  });
+
+  it('not in the middle, where the reply goes on to a scene, or where an ending is named', () => {
+    expect(at((g) => ({ cstId: g.item("I'm Sam."), where: 'before' }))).toBeUndefined();
+    expect(at((g) => ({ cstId: g.item('    -> hub'), where: 'after' }))).toBeUndefined();
+    expect(at((g) => ({ cstId: g.item('Ok.'), where: 'after' }))).toBeUndefined();
+    expect(at((g) => ({ cstId: g.item('# ending:home'), where: 'after' }))).toBeUndefined();
+  });
+
+  it('names the ending already there', () => {
+    const f = finder(src);
+    const ctx = new EditContext(src, f.cst, analyse(f.cst, src).story);
+    expect(endingNamedAt(ctx, f.container('* [Named]'))).toBe('home');
+    expect(endingNamedAt(ctx, f.container('* [Who]'))).toBeUndefined();
   });
 });

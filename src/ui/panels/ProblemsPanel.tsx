@@ -4,7 +4,7 @@ import { useStore } from '../../state/store';
 import type { Problem } from '../../validation';
 
 const ICON: Record<Severity, string> = { error: '●', warning: '▲', info: 'ℹ' };
-const LABEL: Record<Severity, string> = { error: 'Errors', warning: 'Warnings', info: 'Notes' };
+const LABEL: Record<Severity, string> = { error: 'Errors', warning: 'Warnings', info: 'Tips' };
 const SEVERITIES: Severity[] = ['error', 'warning', 'info'];
 
 export function ProblemsPanel({ problems }: { problems: Problem[] }) {

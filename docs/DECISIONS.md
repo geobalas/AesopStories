@@ -104,7 +104,7 @@ One line of reasoning per decision. Newest at the bottom of each section.
 - **CON003 is reported once per contact**, at their first message.
 - **`fixtures/broken/` is excluded from `npm run compile-fixtures`** (any folder with `expected-problems.txt`), because it is meant to fail.
 - **Selection:** clicking a problem selects its item (outlined), switches any condition tabs it is in, and centres the canvas on the item itself rather than the card top (cards can be tall). Clicking empty canvas clears the selection.
-- **Problems panel** sits under the canvas, open by default; its open/closed state and severity filters are remembered in the browser. Infos are labelled "notes" in the UI.
+- **Problems panel** sits under the canvas, open by default; its open/closed state and severity filters are remembered in the browser. Infos are labelled "tips" in the UI (renamed from "notes" in stage 10, when story notes arrived).
 - **Top-bar badge** shows errors + warnings (`⚠ n`), or `✓` when there are none; clicking it toggles the panel.
 
 ## Stage 6: Editing I: messages and waits
@@ -188,3 +188,10 @@ One line of reasoning per decision. Newest at the bottom of each section.
 - **The first story fact goes below the notes**, so the notes stay the first thing in the file.
 - **The notes editor is a panel over the canvas and Problems panel**; the sidebar and inspector stay visible. It applies typing 400 ms after the last key, and one opening of the editor (one focus) is one undo step. Esc closes it from anywhere on the page, and "Open notes" toggles it. The sidebar preview shows the first 4 lines.
 - **Notes are not on the canvas and don't take part in layout or validation**; Ink sees them as comments.
+
+## After stage 10: endings where the story ends
+
+- **An ending can name any `-> END`**, not only an open end. A `-> END` line gets a `# ending:<id>` line just before it; a message ending in `-> END` gets the tag on its own line; a reply written `* [x] -> END` gets the tag in its body, with the `-> END` moved below it.
+- **The "+" menu offers "Ending…"** where the story already ends without a named ending: just before or after a closing `-> END`, and in the gap just below a block of replies when the last reply ends the story (the "→ END" shown right above that gap is the last reply's). It isn't offered where an ending is already named; change that one in "Goes to".
+- **"Goes to" (replies and go-to lines) lists "Ends: <title>" for each ending.** Picking one makes the reply or line end the story with that ending, replacing where it went before. Picking another ending changes the tag. Picking a scene, or "Continues below", removes the ending tag, since an ending must be followed by `-> END`. A reply that went to a scene on its own line (`* [x] -> hub`) and then gets an ending, then a scene again, keeps the divert on its own line in the body (`* [x]` / `-> hub`).
+- **Changing where a reply goes keeps it selected** in the inspector; the "+" menu selects the new ending line.

@@ -405,3 +405,58 @@ describe.each(['anna', 'two-characters'])(
     }, 60_000);
   },
 );
+
+describe.each(['anna', 'two-characters'])(
+  'ending placement on every reply and go-to line of %s',
+  (name) => {
+    const read = (f: string) => readFileSync(`fixtures/${name}/${f}`, 'utf8');
+    const sources: Sources = {
+      ink: read('story.ink'),
+      characters: read('characters.json'),
+      endings: read('endings.json'),
+    };
+    const { cst } = parse(sources.ink);
+    const { story } = analyse(cst, sources.ink);
+    const ends = parseEndings(sources.endings);
+    if (!ends.ok) throw new Error('fixture JSON');
+    const ending = Object.keys(ends.value)[0]!;
+
+    it('ends the story with an ending: compiles, no FLOW004, and the ending is there', () => {
+      const targets: number[] = [];
+      walk(cst, (n) => {
+        if (n.kind === 'Choice' || (n.kind === 'DivertLine' && n.target !== 'END'))
+          targets.push(n.id);
+      });
+      let applied = 0;
+      for (const id of targets) {
+        const { patches } = computePatches(sources, cst, story, {
+          type: 'setEnding',
+          cstId: id,
+          id: ending,
+        });
+        if (patches.length === 0) continue; // e.g. a reply with nested replies
+        applied++;
+        const out = applyPatches(sources, patches);
+        expect(outsideUnchanged(sources.ink, out.ink, patches)).toBe(true);
+        expect(print(parse(out.ink).cst)).toBe(out.ink);
+        expect(out.ink.split(`ending:${ending}`).length).toBe(
+          sources.ink.split(`ending:${ending}`).length + 1,
+        );
+        expect(compileInk(out.ink).messages.filter((x) => x.severity === 'error')).toEqual([]);
+        const p = parse(out.ink);
+        const flow4 = validate({
+          src: out.ink,
+          doc: p.cst,
+          diagnostics: p.diagnostics,
+          analysis: analyse(p.cst, out.ink),
+          characters: parseCharacters(out.characters),
+          charactersText: out.characters,
+          endings: parseEndings(out.endings),
+          endingsText: out.endings,
+        }).filter((q) => q.rule === 'FLOW004');
+        expect(flow4, String(id)).toEqual([]);
+      }
+      expect(applied).toBeGreaterThan(targets.length / 2);
+    }, 120_000);
+  },
+);

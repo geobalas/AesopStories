@@ -3,7 +3,14 @@
  * into text patches against the current sources by a pure function.
  */
 import { buildStory, buildSymbolTable, type Story } from '../../semantics';
-import { parse, type DocumentNode, type NodeId, type SequenceType } from '../../syntax';
+import {
+  parse,
+  walk,
+  type CstNode,
+  type DocumentNode,
+  type NodeId,
+  type SequenceType,
+} from '../../syntax';
 import { applyPatches, type FileKey, type Sources, type TextPatch } from '../patch';
 import {
   addCharacter,
@@ -14,7 +21,16 @@ import {
   type CharacterField,
   type CharacterInput,
 } from './characters';
-import { addEnding, addSceneEnding, deleteEnding, renameEnding, setEndingField } from './endings';
+import {
+  addEnding,
+  addSceneEnding,
+  deleteEnding,
+  endingTagBefore,
+  renameEnding,
+  setEndingAt,
+  setEndingField,
+  setEndingOnDivert,
+} from './endings';
 import { EditContext, mapOffset } from './context';
 import { setNotes } from './notes';
 import {
@@ -91,7 +107,7 @@ export {
   type CharacterField,
   type CharacterInput,
 } from './characters';
-export { endingRefs, isEndingId } from './endings';
+export { canEndAt, endingContainer, endingNamedAt, endingRefs, isEndingId } from './endings';
 export { EditContext, mapOffset } from './context';
 export { canAddItem, canInsertAt, messageEditText, neighbourItem, plainLineText } from './messages';
 export { insertOptions, replyAnchorOf, type InsertOptions } from './insertOptions';
@@ -193,6 +209,13 @@ export type EditOp =
   | { type: 'deleteEnding'; id: string }
   /** `# ending:<id>` at the end of a scene (before its `-> END`, or with one). */
   | { type: 'addSceneEnding'; knot: string; id: string }
+  /**
+   * Names the ending where a scene, reply or condition branch ends (before its
+   * `-> END`, or with a new `-> END` at an open end). Refused if one is there.
+   */
+  | { type: 'setEndingAt'; container: NodeId; id: string }
+  /** A reply or "go to" line now ends the story with this ending (replacing where it went). */
+  | { type: 'setEnding'; cstId: NodeId; id: string }
   /** Sets (or with no knot, clears) the explicit start scene of a character. */
   | { type: 'setRoot'; contact: string; knot?: string }
   /** Story notes at the top of story.ink; empty text removes the block. */
@@ -258,9 +281,9 @@ export function computePatches(
     case 'setReplyCondition':
       return setReplyCondition(ctx(), op.cstId, op.condition);
     case 'setTarget':
-      return setTarget(ctx(), op.cstId, op.target);
+      return withoutEnding(ctx(), op.cstId, op.target, setTarget(ctx(), op.cstId, op.target));
     case 'clearTarget':
-      return clearTarget(ctx(), op.cstId);
+      return withoutEnding(ctx(), op.cstId, '', clearTarget(ctx(), op.cstId));
     case 'addReply':
       return addReply(ctx(), op.at, op.reply);
     case 'createScene': {
@@ -363,6 +386,35 @@ export function computePatches(
       return deleteEnding(ctx(), sources.endings, op.id);
     case 'addSceneEnding':
       return addSceneEnding(ctx(), op.knot, op.id);
+    case 'setEndingAt':
+      return setEndingAt(ctx(), op.container, op.id);
+    case 'setEnding': {
+      const n = ctx().node(op.cstId);
+      if (n?.kind !== 'Choice' && n?.kind !== 'DivertLine') return { patches: [] };
+      const kind = n.kind;
+      let start = n.span.start;
+      const find = (c: EditContext) => nodeAt(c.doc, kind, start);
+      return compose(first, [
+        {
+          run: (c) => {
+            const m = find(c);
+            const r = m ? setTarget(c, m.id, 'END') : { patches: [] };
+            start = mapOffset(start, r.patches);
+            return r;
+          },
+          optional: true,
+        },
+        {
+          run: (c) => {
+            const m = find(c);
+            if (!m) return { patches: [] };
+            return kind === 'Choice'
+              ? setEndingAt(c, m.id, op.id, true)
+              : setEndingOnDivert(c, m.id, op.id);
+          },
+        },
+      ]);
+    }
     case 'setRoot':
       if (op.knot !== undefined && !story.knots.some((k) => k.name === op.knot))
         return { patches: [] };
@@ -433,6 +485,27 @@ function diffPatch(file: FileKey, a: string, b: string): TextPatch[] {
   let s = 0;
   while (s < a.length - p && s < b.length - p && a[a.length - 1 - s] === b[b.length - 1 - s]) s++;
   return [{ file, start: p, end: a.length - s, text: b.slice(p, b.length - s) }];
+}
+
+/** The first node of `kind` that starts at `start`. */
+function nodeAt(doc: DocumentNode, kind: CstNode['kind'], start: number): CstNode | undefined {
+  let found: CstNode | undefined;
+  walk(doc, (n) => {
+    if (!found && n.kind === kind && n.span.start === start) found = n;
+  });
+  return found;
+}
+
+/**
+ * A reply or "go to" line that no longer ends the story loses its `# ending:`
+ * tag too (an ending must be followed by `-> END`). The tag never overlaps the
+ * divert being changed, so both patches apply together.
+ */
+function withoutEnding(ctx: EditContext, id: NodeId, target: string, r: EditResult): EditResult {
+  if (r.patches.length === 0 || target === 'END') return r;
+  const tag = endingTagBefore(ctx, id);
+  if (!tag) return r;
+  return { ...r, patches: [...r.patches, ...removeTagPatches(ctx, tag.id).patches] };
 }
 
 /** Nodes that hold an inline divert as part of a line. */
@@ -598,7 +671,10 @@ export function describeOp(op: EditOp): string {
     case 'deleteEnding':
       return 'Delete ending';
     case 'addSceneEnding':
+    case 'setEndingAt':
       return 'Add ending';
+    case 'setEnding':
+      return 'End the story here';
     case 'setRoot':
       return op.knot ? 'Set start scene' : 'Clear start scene';
     case 'setNotes':
