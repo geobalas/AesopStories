@@ -238,6 +238,17 @@ function sceneInsertAt(ctx: EditContext, after?: string): number {
  * A new scene after the scene `after`: `=== name ===` then `-> END`, since Ink
  * rejects an empty scene (messages added later go above the `-> END`).
  */
+/** A new scene at the end, opening with a message from `contact` (a character's first scene). */
+export function createContactScene(ctx: EditContext, name: string, contact: string): OpResult {
+  if (!isInkName(name) || takenNames(ctx).has(name)) return NONE;
+  const st = ctx.tagStyle;
+  return insertScene(ctx, sceneInsertAt(ctx), [
+    `=== ${name} ===`,
+    `Hello?${st.before}#${st.after}from:${contact}`,
+    '-> END',
+  ]);
+}
+
 export function createScene(ctx: EditContext, name: string, after?: string): OpResult {
   if (!isInkName(name) || takenNames(ctx).has(name)) return NONE;
   return insertScene(ctx, sceneInsertAt(ctx, after), [`=== ${name} ===`, '-> END']);

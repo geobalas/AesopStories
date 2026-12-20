@@ -1752,3 +1752,141 @@ button {
   border-radius: 6px;
   padding: 6px 8px;
 }
+
+/* ── Stage 9: characters, endings, lanes ───────────────────────────── */
+.lane-name {
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+  padding: 0;
+  cursor: pointer;
+}
+.lane-name:hover {
+  text-decoration: underline;
+}
+.dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.character {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin-bottom: 6px;
+  background: var(--bg);
+}
+.character.drop {
+  border-color: var(--accent);
+  box-shadow: 0 -2px 0 var(--accent);
+}
+.character.dragging {
+  opacity: 0.5;
+}
+.character-head {
+  display: flex;
+  align-items: center;
+}
+.character-head .fact-head {
+  flex: 1;
+  min-width: 0;
+}
+.character-name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fact-head .count {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.unlocked {
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+}
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.swatch {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  padding: 0;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 12%);
+}
+.swatch[aria-checked='true'],
+.swatch.custom.on {
+  border-color: var(--text);
+}
+.swatch.custom {
+  background: conic-gradient(#e66, #ec6, #6c6, #6ce, #66e, #c6e, #e66);
+  position: relative;
+  overflow: hidden;
+}
+.swatch.custom input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.add-character {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 2px 0 14px;
+}
+.add-character input[type='text'] {
+  font: inherit;
+  font-size: 12.5px;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: inherit;
+  min-width: 0;
+}
+.add-character .btn {
+  align-self: flex-start;
+}
+.inline-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.inline-field input {
+  flex: 1;
+}
+.add-character .check {
+  font-size: 12px;
+  margin: 0;
+}
+.sidebar-section + .sidebar-section {
+  margin-top: 14px;
+}
+.unlocked {
+  gap: 3px;
+}
+.unlocked-label {
+  font-size: 11px;
+  color: var(--muted);
+}

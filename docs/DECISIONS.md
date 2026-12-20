@@ -90,7 +90,6 @@ One line of reasoning per decision. Newest at the bottom of each section.
 
 ## Stage 5: Problems and compiler
 
-- **Quick fixes still to come** (their ops belong to later stages): *Create scene* for FLOW001 (stage 7), *Create character* for TAG002 and *Create ending* for TAG006 (stage 9). Those problems show no button yet. *Remove* for LAY001 works now (`removeLayoutLines` op).
 - **Lenient JSON reading:** when `characters.json` / `endings.json` fails the schema (JSON001), entries that still have a usable id are used for TAG002/TAG006/CON checks, so one bad colour doesn't flag every message. If the file can't be parsed at all, those checks are skipped.
 - **Problems are computed in `derive`**, together with the view, so they are always in step with the source. Compiler problems come from the worker and are merged in the UI; they may lag behind by up to the 500 ms debounce plus compile time.
 - **Compiler line mapping:** a message's line maps to the innermost model item that covers that line, otherwise to the scene, otherwise to the line alone. `TODO:` author messages from inkjs are ignored (they're comments to the writer, not problems).
@@ -167,3 +166,16 @@ One line of reasoning per decision. Newest at the bottom of each section.
 - **The raw editor replaces the scene's own lines only** (from its header to the next scene or the layout block). Invalid Ink is applied and saved anyway (golden rule 4) and shows up as SYN/INK problems. A changed header name is not a rename: other scenes' diverts aren't updated, and the editor says so. Its line diagnostics come from parsing the whole story with the replacement; compiler messages are mapped back to editor lines.
 - **The left sidebar (Story facts) starts open** and its open/closed state is remembered with the other panels. Characters and Endings join it in stage 9.
 - **Dependencies:** `@codemirror/state`, `@codemirror/view`, `@codemirror/language`, `@codemirror/commands` (raw editor, listed in the stack) and `@lezer/highlight` (the highlight tags used by the Ink stream language; already installed as a CodeMirror dependency, now declared because it's imported directly).
+
+## Stage 9: Characters, endings, lanes
+
+- **JSON files are edited through a small offset-keeping scanner** (`src/edits/json.ts`): a changed property's value is replaced in place; a missing property is appended after the object's last one; a new entry is written like the existing entries (one line or several, the same indent step, `{ "a": 1 }` vs `{"a":1}`, `": "` vs `":"`). An empty or missing file is created with 2-space indentation. Unreadable JSON refuses the edit and the sidebar says why.
+- **Reordering characters swaps the entries' text and keeps every separator**, so moving a lane changes only those entries' lines.
+- **Changing a character's id** updates its `characters.json` entry, every `from`/`unlock`/`busy`/`free`/`kill` tag and every `@root` line. Raw Ink, message text and strings are never touched. If the start scene was found by its name (`<old id>_start`) and had no `@root` line, an `@root <new id> <old id>_start` line is written, so the scene keeps its name and stays the start (renaming the scene behind the writer's back was the alternative).
+- **Deleting a character also removes its `@root` lines**; deleting is refused while any tag names the character. Deleting an ending is refused while a `# ending:` tag uses it.
+- **New characters** take the first unused colour of a 12-colour palette (the stage-7 palette of 8 plus 4), a name from the id unless given, and `startsUnlocked: false`. "+ New character" offers a start scene `<id>_start` (ticked by default) with a placeholder message `Hello? # from:<id>`, so the scene sits in the new lane, followed by `-> END`. It also writes an `@root` line, as the plan asks, even though the name alone would make it the start.
+- **New endings** get their id from the title (`The Bridge` → `the_bridge`), and an empty body.
+- **"Add ending here" works at the end of the selected scene:** a scene ending in `-> END` gets a `# ending:<id>` line before it; an open end gets `# ending:<id>` + `-> END`. It's disabled when the scene goes on to another scene (or already names an ending there), rather than changing where the story goes.
+- **Quick fixes:** *Create character* (TAG002) and *Create ending* (TAG006) add the entry with defaults, then open it in the sidebar to name it and pick a colour or write the text. A quick fix stays one click.
+- **Start scenes:** "Set as start of <character>" (card ⋯ menu), the scene inspector's "Starts the conversation of" ticks, and the character's "Conversation starts in" picker all write or remove that character's `@root` line (kept in contact order). A start that comes from the scene's name or from the story's first divert can't be unticked (there is no line to remove); the tooltip says why.
+- **The sidebar opens one character or ending at a time.** Clicking a lane's name opens that character.

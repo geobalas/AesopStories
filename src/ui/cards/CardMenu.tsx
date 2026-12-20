@@ -1,10 +1,12 @@
 /**
- * The card header's ⋯ menu (docs/UI_SPEC.md §4): Rename, Duplicate, Delete.
+ * The card header's ⋯ menu (docs/UI_SPEC.md §4): Rename, Duplicate, Edit as
+ * Ink, Set as start of <character>, Delete.
  * Deleting a scene other scenes go to asks first, and then removes those links.
  */
 import { useEffect, useRef, useState } from 'react';
 import { incomingRefs, takenNames, uniqueName } from '../../edits';
 import { editContextOf } from '../../state/editing';
+import type { Character } from '../../format/files';
 import { useStore } from '../../state/store';
 
 export function CardMenu({ name }: { name: string }) {
@@ -86,6 +88,7 @@ export function CardMenu({ name }: { name: string }) {
               >
                 Edit as Ink…
               </button>
+              {open ? <StartOf name={name} onDone={close} /> : null}
               <button
                 type="button"
                 role="menuitem"
@@ -130,5 +133,32 @@ export function CardMenu({ name }: { name: string }) {
         </div>
       ) : null}
     </div>
+  );
+}
+
+const NO_CHARS: Character[] = [];
+
+/** "Set as start of <character>" for each character this scene doesn't start yet. */
+function StartOf({ name, onDone }: { name: string; onDone: () => void }) {
+  const chars = useStore((s) => (s.derived?.characters.ok ? s.derived.characters.value : NO_CHARS));
+  const roots = useStore((s) => s.derived?.analysis.graph.roots);
+  return (
+    <>
+      {chars
+        .filter((c) => !roots?.some((r) => r.contact === c.id && r.knot === name))
+        .map((c) => (
+          <button
+            key={c.id}
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              onDone();
+              useStore.getState().dispatch({ type: 'setRoot', contact: c.id, knot: name });
+            }}
+          >
+            Set as start of {c.name}
+          </button>
+        ))}
+    </>
   );
 }

@@ -1,5 +1,7 @@
-/** The left sidebar (docs/UI_SPEC.md §7). Characters and endings join it in stage 9. */
+/** The left sidebar (docs/UI_SPEC.md §7): characters, endings and story facts. */
 import { useStore } from '../../state/store';
+import { CharactersPanel } from './CharactersPanel';
+import { EndingsPanel } from './EndingsPanel';
 import { FactsPanel } from './FactsPanel';
 
 export function Sidebar() {
@@ -11,7 +13,7 @@ export function Sidebar() {
         <button
           type="button"
           className="btn ghost small"
-          title="Show story facts"
+          title="Show characters, endings and story facts"
           onClick={() => setPanels({ sidebarOpen: true })}
         >
           ›
@@ -33,6 +35,8 @@ export function Sidebar() {
         </button>
       </header>
       <div className="sidebar-body">
+        <CharactersPanel />
+        <EndingsPanel />
         <FactsPanel />
       </div>
     </aside>

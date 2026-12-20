@@ -147,3 +147,89 @@ export function removeLayoutLinesPatches(
   }
   return merged.map(([start, end]) => ({ file: 'ink', start, end, text: '' }));
 }
+
+// ─── Roots ───────────────────────────────────────────────────────────────────
+
+export function rootLine(contact: string, knot: string): string {
+  return `// @root ${contact} ${knot}`;
+}
+
+/**
+ * Sets (knot) or clears (undefined) the explicit root of `contact`: its
+ * `@root` line is rewritten, added (keeping `@root` lines in contact order,
+ * after `@layout`), or removed. Without a block, one is appended.
+ */
+export function setRootPatches(
+  src: string,
+  doc: DocumentNode,
+  contacts: readonly string[],
+  contact: string,
+  knot: string | undefined,
+): TextPatch[] {
+  const eol = detectEol(src);
+  const entries = doc.layout?.entries ?? [];
+  const mine = entries.filter((e) => e.directive === 'root' && e.args[0] === contact);
+  if (knot === undefined)
+    return removeLayoutLinesPatches(
+      src,
+      doc,
+      mine.map((e) => e.id),
+    );
+  const line = rootLine(contact, knot);
+  const [first, ...extra] = mine;
+  if (first) {
+    const end = first.span.end - eolLength(first.text);
+    const patches: TextPatch[] =
+      src.slice(first.span.start, end) === line
+        ? []
+        : [{ file: 'ink', start: first.span.start, end, text: line }];
+    // Later lines for the same contact are ignored by the root rule: drop them.
+    patches.push(
+      ...removeLayoutLinesPatches(
+        src,
+        doc,
+        extra.map((e) => e.id),
+      ),
+    );
+    return patches;
+  }
+  if (!doc.layout) {
+    const lines = [LAYOUT_HEADER, LAYOUT_VERSION_LINE, line];
+    const endsWithEol = src.length === 0 || eolLength(src) > 0;
+    let prefix = '';
+    if (src.length > 0) {
+      if (!endsWithEol) prefix = eol + eol;
+      else if (!/(\r?\n|\r)[ \t]*(\r?\n|\r)$/.test(src) && src.trim() !== '') prefix = eol;
+    }
+    return [
+      {
+        file: 'ink',
+        start: src.length,
+        end: src.length,
+        text: prefix + lines.join(eol) + (endsWithEol ? eol : ''),
+      },
+    ];
+  }
+  const rank = (c: string) => {
+    const i = contacts.indexOf(c);
+    return i < 0 ? contacts.length : i;
+  };
+  const roots = entries.filter((e) => e.directive === 'root');
+  const later = roots.find((e) => rank(e.args[0] ?? '') > rank(contact));
+  if (later)
+    return [{ file: 'ink', start: later.span.start, end: later.span.start, text: line + eol }];
+  const prev =
+    roots.at(-1) ??
+    [...entries].reverse().find((e) => e.directive === 'layout') ??
+    entries.find((e) => e.isHeader) ??
+    entries.at(-1)!;
+  const needsEol = eolLength(prev.text) === 0;
+  return [
+    {
+      file: 'ink',
+      start: prev.span.end,
+      end: prev.span.end,
+      text: needsEol ? eol + line : line + eol,
+    },
+  ];
+}

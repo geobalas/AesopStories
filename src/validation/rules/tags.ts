@@ -1,4 +1,5 @@
 /** TAG001–TAG007: the game's tag contract (src/format/contract.ts). */
+import { isEndingId } from '../../edits/ops/endings';
 import { CONTACT_ID_RE, tagSpec, type ArgKind } from '../../format/contract';
 import type { Item, Tag } from '../../semantics';
 import type { Ctx } from '../context';
@@ -144,6 +145,7 @@ export function tagRules(ctx: Ctx): void {
               'error',
               `The ending “${value}” isn't in endings.json. Add it, or choose another ending.`,
               loc,
+              createEnding(ctx, value),
             );
           }
         });
@@ -157,4 +159,10 @@ export function tagRules(ctx: Ctx): void {
 function createCharacter(ctx: Ctx, id: string): QuickFix[] | undefined {
   if (!ctx.contacts || !CONTACT_ID_RE.test(id)) return undefined;
   return [{ label: 'Create character', op: { type: 'addCharacter', id } }];
+}
+
+/** TAG006 quick fix: the missing ending, titled from its id (when endings.json is readable). */
+function createEnding(ctx: Ctx, id: string): QuickFix[] | undefined {
+  if (!ctx.input.endings.ok || !isEndingId(id)) return undefined;
+  return [{ label: 'Create ending', op: { type: 'addEnding', id } }];
 }

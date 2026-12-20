@@ -101,6 +101,11 @@ export interface DispatchOptions {
   merge?: string;
 }
 
+export interface SidebarItem {
+  kind: 'character' | 'ending';
+  id: string;
+}
+
 export interface PanelState {
   problemsOpen: boolean;
   inspectorOpen: boolean;
@@ -159,6 +164,10 @@ export interface AppState {
   /** The scene open in the raw Ink editor. */
   rawEditor: string | null;
   openRawEditor(scene: string | null): void;
+  /** The character or ending open in the left sidebar. */
+  sidebarItem: SidebarItem | null;
+  /** Opens (and shows the sidebar) or closes a character / ending in the sidebar. */
+  openSidebarItem(item: SidebarItem | null): void;
 }
 
 const VIEW_KEY = 'story-graph:view';
@@ -227,6 +236,7 @@ export const useStore = create<AppState>()((set, get) => ({
   selectionKey: 0,
   editing: null,
   rawEditor: null,
+  sidebarItem: null,
   focusRequest: null,
   panels: load(PANELS_KEY, DEFAULT_PANELS),
   condTabs: load<Record<string, number>>(TABS_KEY, {}),
@@ -249,6 +259,7 @@ export const useStore = create<AppState>()((set, get) => ({
       editing: null,
       focus: undefined,
       rawEditor: null,
+      sidebarItem: null,
     });
     lastMerge = undefined;
   },
@@ -269,6 +280,7 @@ export const useStore = create<AppState>()((set, get) => ({
       editing: null,
       focus: undefined,
       rawEditor: null,
+      sidebarItem: null,
     });
     lastMerge = undefined;
   },
@@ -377,6 +389,10 @@ export const useStore = create<AppState>()((set, get) => ({
   },
   openRawEditor(scene) {
     set({ rawEditor: scene });
+  },
+  openSidebarItem(item) {
+    if (item && get().panels.sidebarOpen === false) get().setPanels({ sidebarOpen: true });
+    set({ sidebarItem: item });
   },
   requestFocus(field) {
     set({ focusRequest: { field, seq: (get().focusRequest?.seq ?? 0) + 1 } });

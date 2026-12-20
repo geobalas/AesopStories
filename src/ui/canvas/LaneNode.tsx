@@ -1,5 +1,7 @@
 import type { NodeProps } from '@xyflow/react';
 import { memo } from 'react';
+import { useStore } from '../../state/store';
+import { UNASSIGNED_LANE } from '../../view/cards';
 import type { LaneNode as LaneNodeType } from '../../view/flow';
 
 export const LaneNode = memo(function LaneNode({ data }: NodeProps<LaneNodeType>) {
@@ -12,7 +14,18 @@ export const LaneNode = memo(function LaneNode({ data }: NodeProps<LaneNodeType>
     >
       <div className="lane-header">
         <span className="dot" style={{ background: lane.color }} />
-        <span>{lane.name}</span>
+        {lane.id === UNASSIGNED_LANE ? (
+          <span>{lane.name}</span>
+        ) : (
+          <button
+            type="button"
+            className="lane-name nodrag"
+            title="Edit this character"
+            onClick={() => useStore.getState().openSidebarItem({ kind: 'character', id: lane.id })}
+          >
+            {lane.name}
+          </button>
+        )}
         {lane.root ? <span className="root">starts here → {lane.root}</span> : null}
       </div>
     </div>

@@ -6,6 +6,7 @@ import { useId, useMemo, useState } from 'react';
 import { incomingRefs, isInkName, slugify, takenNames, uniqueName, type EditOp } from '../../edits';
 import type { ChoiceItem, DivertItem, DivertTarget, Item } from '../../semantics';
 import { defaultSender, editContextOf } from '../../state/editing';
+import type { Character } from '../../format/files';
 import { useStore } from '../../state/store';
 import { ItemActions } from './actions';
 import { ConditionBuilder } from './ConditionBuilder';
@@ -260,6 +261,7 @@ export function SceneForm({ knot }: { knot: string }) {
           ? ` · checked in ${info.visits} condition${info.visits === 1 ? '' : 's'}`
           : ''}
       </p>
+      <SceneStarts knot={knot} />
       <div className="actions">
         <button
           type="button"
@@ -323,5 +325,50 @@ export function SceneForm({ knot }: { knot: string }) {
         </div>
       ) : null}
     </div>
+  );
+}
+
+const NO_CHARACTERS: Character[] = [];
+
+/** Lane root toggles: which characters' conversations start in this scene. */
+function SceneStarts({ knot }: { knot: string }) {
+  const chars = useStore((s) =>
+    s.derived?.characters.ok ? s.derived.characters.value : NO_CHARACTERS,
+  );
+  const roots = useStore((s) => s.derived?.analysis.graph.roots);
+  const dispatch = useStore((s) => s.dispatch);
+  if (chars.length === 0) return null;
+  return (
+    <fieldset data-testid="scene-starts">
+      <legend>Starts the conversation of</legend>
+      {chars.map((c) => {
+        const root = roots?.find((r) => r.contact === c.id);
+        const here = root?.knot === knot;
+        const fixed = here && root?.via !== 'explicit';
+        return (
+          <label
+            key={c.id}
+            className="check"
+            title={
+              fixed
+                ? root?.via === 'convention'
+                  ? `Starts here because of the scene's name (${c.id}_start)`
+                  : 'The story starts here'
+                : undefined
+            }
+          >
+            <input
+              type="checkbox"
+              checked={here}
+              disabled={fixed}
+              onChange={(e) =>
+                dispatch({ type: 'setRoot', contact: c.id, ...(e.target.checked ? { knot } : {}) })
+              }
+            />
+            <span className="dot" style={{ background: c.avatarColor }} /> {c.name}
+          </label>
+        );
+      })}
+    </fieldset>
   );
 }

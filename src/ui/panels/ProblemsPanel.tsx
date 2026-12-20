@@ -1,3 +1,4 @@
+import type { EditOp } from '../../edits';
 import type { Severity } from '../../syntax';
 import { useStore } from '../../state/store';
 import type { Problem } from '../../validation';
@@ -96,7 +97,8 @@ export function ProblemsPanel({ problems }: { problems: Problem[] }) {
                     className="btn small"
                     onClick={(e) => {
                       e.stopPropagation();
-                      dispatch(f.op);
+                      // A new character or ending opens in the sidebar, to name it.
+                      if (dispatch(f.op)) revealFix(f.op);
                     }}
                   >
                     {f.label}
@@ -109,4 +111,10 @@ export function ProblemsPanel({ problems }: { problems: Problem[] }) {
       ) : null}
     </section>
   );
+}
+
+function revealFix(op: EditOp) {
+  const st = useStore.getState();
+  if (op.type === 'addCharacter') st.openSidebarItem({ kind: 'character', id: op.id });
+  if (op.type === 'addEnding') st.openSidebarItem({ kind: 'ending', id: op.id });
 }

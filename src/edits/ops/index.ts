@@ -5,9 +5,24 @@
 import { buildStory, buildSymbolTable, type Story } from '../../semantics';
 import { parse, type DocumentNode, type NodeId, type SequenceType } from '../../syntax';
 import { applyPatches, type FileKey, type Sources, type TextPatch } from '../patch';
-import { addCharacter } from './characters';
+import {
+  addCharacter,
+  changeCharacterId,
+  deleteCharacter,
+  moveCharacter,
+  setCharacterField,
+  type CharacterField,
+  type CharacterInput,
+} from './characters';
+import { addEnding, addSceneEnding, deleteEnding, renameEnding, setEndingField } from './endings';
 import { EditContext, mapOffset } from './context';
-import { removeLayoutLinesPatches, setPositionsPatches, type CardMove } from './layout';
+import {
+  removeLayoutLinesPatches,
+  setPositionsPatches,
+  setRootPatches,
+  type CardMove,
+} from './layout';
+import { parseCharacters, ROOT_SUFFIX } from '../../format';
 import {
   addItem,
   deleteItem,
@@ -43,6 +58,7 @@ import {
   type ReplyAnchor,
 } from './replies';
 import {
+  createContactScene,
   createScene,
   deleteScene,
   duplicateScene,
@@ -65,7 +81,16 @@ export {
   takenNames,
   uniqueName,
 } from './scenes';
-export { CHARACTER_COLORS, nameFromId } from './characters';
+export {
+  CHARACTER_COLORS,
+  contactRefs,
+  freeColor,
+  nameFromId,
+  rootLines,
+  type CharacterField,
+  type CharacterInput,
+} from './characters';
+export { endingRefs, isEndingId } from './endings';
 export { EditContext, mapOffset } from './context';
 export { canAddItem, canInsertAt, messageEditText, neighbourItem, plainLineText } from './messages';
 export { insertOptions, replyAnchorOf, type InsertOptions } from './insertOptions';
@@ -152,7 +177,23 @@ export type EditOp =
   /** The raw Ink editor's Apply: the scene's own lines become `text`. */
   | { type: 'replaceSceneText'; name: string; text: string }
   /** A stub characters.json entry (TAG002 quick fix). */
-  | { type: 'addCharacter'; id: string };
+  | ({ type: 'addCharacter' } & CharacterInput)
+  /** A character, optionally with a first scene `<id>_start` and its `@root` line. */
+  | ({ type: 'newCharacter'; startScene?: boolean } & CharacterInput)
+  | { type: 'setCharacterField'; id: string; field: CharacterField; value: string | boolean }
+  | { type: 'moveCharacter'; id: string; to: number }
+  /** Refused while a tag names the character. */
+  | { type: 'deleteCharacter'; id: string }
+  | { type: 'changeCharacterId'; from: string; to: string }
+  | { type: 'addEnding'; id: string; title?: string; body?: string }
+  | { type: 'setEndingField'; id: string; field: 'title' | 'body'; value: string }
+  | { type: 'renameEnding'; from: string; to: string }
+  /** Refused while a tag uses the ending. */
+  | { type: 'deleteEnding'; id: string }
+  /** `# ending:<id>` at the end of a scene (before its `-> END`, or with one). */
+  | { type: 'addSceneEnding'; knot: string; id: string }
+  /** Sets (or with no knot, clears) the explicit start scene of a character. */
+  | { type: 'setRoot'; contact: string; knot?: string };
 
 export interface EditResult {
   patches: TextPatch[];
@@ -284,7 +325,47 @@ export function computePatches(
     case 'duplicateScene':
       return duplicateScene(ctx(), op.name, op.newName);
     case 'addCharacter':
-      return addCharacter(sources.characters, op.id);
+      return addCharacter(sources.characters, characterInput(op));
+    case 'newCharacter': {
+      const input = characterInput(op);
+      const scene = `${op.id}${ROOT_SUFFIX}`;
+      const steps: Step[] = [() => addCharacter(sources.characters, input)];
+      if (op.startScene) {
+        steps.push({ run: (c) => createContactScene(c, scene, op.id), select: true });
+        steps.push((c) => ({
+          patches: setRootPatches(c.src, c.doc, [...contactsOf(sources), op.id], op.id, scene),
+        }));
+      }
+      return compose(first, steps);
+    }
+    case 'setCharacterField':
+      return setCharacterField(sources.characters, op.id, op.field, op.value);
+    case 'moveCharacter':
+      return moveCharacter(sources.characters, op.id, op.to);
+    case 'deleteCharacter':
+      return deleteCharacter(ctx(), sources.characters, op.id);
+    case 'changeCharacterId':
+      return changeCharacterId(ctx(), sources.characters, op.from, op.to);
+    case 'addEnding':
+      return addEnding(sources.endings, {
+        id: op.id,
+        ...(op.title !== undefined ? { title: op.title } : {}),
+        ...(op.body !== undefined ? { body: op.body } : {}),
+      });
+    case 'setEndingField':
+      return setEndingField(sources.endings, op.id, op.field, op.value);
+    case 'renameEnding':
+      return renameEnding(ctx(), sources.endings, op.from, op.to);
+    case 'deleteEnding':
+      return deleteEnding(ctx(), sources.endings, op.id);
+    case 'addSceneEnding':
+      return addSceneEnding(ctx(), op.knot, op.id);
+    case 'setRoot':
+      if (op.knot !== undefined && !story.knots.some((k) => k.name === op.knot))
+        return { patches: [] };
+      return {
+        patches: setRootPatches(sources.ink, cst, contactsOf(sources), op.contact, op.knot),
+      };
   }
 }
 
@@ -489,7 +570,47 @@ export function describeOp(op: EditOp): string {
     case 'duplicateScene':
       return 'Duplicate scene';
     case 'addCharacter':
+    case 'newCharacter':
       return 'Add character';
+    case 'setCharacterField':
+      return op.field === 'name'
+        ? 'Rename character'
+        : op.field === 'avatarColor'
+          ? 'Change colour'
+          : 'Change "starts unlocked"';
+    case 'moveCharacter':
+      return 'Reorder characters';
+    case 'deleteCharacter':
+      return 'Delete character';
+    case 'changeCharacterId':
+      return 'Change character id';
+    case 'addEnding':
+      return 'Add ending';
+    case 'setEndingField':
+      return op.field === 'title' ? 'Edit ending title' : 'Edit ending text';
+    case 'renameEnding':
+      return 'Rename ending';
+    case 'deleteEnding':
+      return 'Delete ending';
+    case 'addSceneEnding':
+      return 'Add ending';
+    case 'setRoot':
+      return op.knot ? 'Set start scene' : 'Clear start scene';
   }
   return 'Edit';
+}
+
+function characterInput(op: CharacterInput): CharacterInput {
+  return {
+    id: op.id,
+    ...(op.name !== undefined ? { name: op.name } : {}),
+    ...(op.avatarColor !== undefined ? { avatarColor: op.avatarColor } : {}),
+    ...(op.startsUnlocked !== undefined ? { startsUnlocked: op.startsUnlocked } : {}),
+  };
+}
+
+/** Contact ids in characters.json order (empty if the file can't be read). */
+function contactsOf(sources: Sources): string[] {
+  const r = parseCharacters(sources.characters);
+  return r.ok ? r.value.map((c) => c.id) : [];
 }

@@ -18,10 +18,17 @@ import {
   type TextPatch,
 } from '../../../src/edits';
 import { analyse, type Item } from '../../../src/semantics';
+import { parseCharacters, parseEndings } from '../../../src/format';
+import { validate } from '../../../src/validation';
 import { parse, print, walk, type CstNode } from '../../../src/syntax';
 
-function outsideUnchanged(src: string, out: string, patches: TextPatch[]): boolean {
-  const sorted = patches.filter((p) => p.file === 'ink').sort((a, b) => a.start - b.start);
+function outsideUnchanged(
+  src: string,
+  out: string,
+  patches: TextPatch[],
+  file: TextPatch['file'] = 'ink',
+): boolean {
+  const sorted = patches.filter((p) => p.file === file).sort((a, b) => a.start - b.start);
   let delta = 0;
   let prevEnd = 0;
   for (const p of sorted) {
@@ -313,6 +320,88 @@ describe.each(['anna', 'two-characters'])(
           `replace ${k.name}`,
         );
       }
+    }, 60_000);
+  },
+);
+
+describe.each(['anna', 'two-characters'])(
+  'character, ending and start-scene op properties on %s',
+  (name) => {
+    const read = (f: string) => readFileSync(`fixtures/${name}/${f}`, 'utf8');
+    const sources: Sources = {
+      ink: read('story.ink'),
+      characters: read('characters.json'),
+      endings: read('endings.json'),
+    };
+    const { cst } = parse(sources.ink);
+    const { story } = analyse(cst, sources.ink);
+    const chars = parseCharacters(sources.characters);
+    const ends = parseEndings(sources.endings);
+    if (!chars.ok || !ends.ok) throw new Error('fixture JSON');
+    const ids = chars.value.map((c) => c.id);
+    const endingIds = Object.keys(ends.value);
+
+    it('every result parses, compiles, keeps valid JSON and validates as before', () => {
+      const ops: EditOp[] = [
+        { type: 'addCharacter', id: 'zed' },
+        { type: 'newCharacter', id: 'zed', startScene: true },
+        { type: 'addEnding', id: 'zed_end' },
+        ...ids.flatMap((id, i): EditOp[] => [
+          { type: 'setCharacterField', id, field: 'name', value: 'Renamed' },
+          { type: 'setCharacterField', id, field: 'avatarColor', value: '#000000' },
+          { type: 'moveCharacter', id, to: ids.length - 1 - i },
+          { type: 'changeCharacterId', from: id, to: `${id}_x` },
+          { type: 'setRoot', contact: id, knot: story.knots[0]!.name },
+          { type: 'setRoot', contact: id },
+        ]),
+        ...endingIds.flatMap((id): EditOp[] => [
+          { type: 'setEndingField', id, field: 'title', value: 'T' },
+          { type: 'setEndingField', id, field: 'body', value: 'a\n\nb' },
+          { type: 'renameEnding', from: id, to: `${id}_x` },
+        ]),
+      ];
+      let applied = 0;
+      const problems = (x: Sources) => {
+        const p = parse(x.ink);
+        const c = parseCharacters(x.characters);
+        return validate({
+          src: x.ink,
+          doc: p.cst,
+          diagnostics: p.diagnostics,
+          analysis: analyse(p.cst, x.ink, { characters: c.ok ? c.value : [] }),
+          characters: c,
+          charactersText: x.characters,
+          endings: parseEndings(x.endings),
+          endingsText: x.endings,
+        }).filter((q) => q.severity !== 'info').length;
+      };
+      const before = problems(sources);
+      for (const op of ops) {
+        const { patches } = computePatches(sources, cst, story, op);
+        if (patches.length === 0) {
+          // Only a no-op move, or clearing a start scene without a @root line, changes nothing.
+          expect(['moveCharacter', 'setRoot'], JSON.stringify(op)).toContain(op.type);
+          continue;
+        }
+        applied++;
+        const out = applyPatches(sources, patches);
+        for (const f of ['ink', 'characters', 'endings'] as const)
+          expect(outsideUnchanged(sources[f], out[f], patches, f), `${op.type} ${f}`).toBe(true);
+        expect(print(parse(out.ink).cst)).toBe(out.ink);
+        expect(parseCharacters(out.characters).ok, op.type).toBe(true);
+        expect(parseEndings(out.endings).ok, op.type).toBe(true);
+        expect(
+          compileInk(out.ink).messages.filter((x) => x.severity === 'error'),
+          op.type,
+        ).toEqual([]);
+        if (
+          op.type === 'changeCharacterId' ||
+          op.type === 'renameEnding' ||
+          op.type === 'moveCharacter'
+        )
+          expect(problems(out), op.type).toBe(before);
+      }
+      expect(applied).toBeGreaterThanOrEqual(ops.length - 2 * ids.length);
     }, 60_000);
   },
 );
