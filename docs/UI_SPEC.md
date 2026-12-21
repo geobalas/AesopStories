@@ -7,7 +7,7 @@ The audience is a writer working for hours at a time, so the UI should be calm a
 - **Continue "<folder>"**: the most recent story. It shows the last-edited time, and one click re-grants folder access.
 - **Open story folder…** (Chromium) / **Open files…** (fallback; drag and drop also works)
 - **New story…**: pick an empty folder, enter the story title and the first character's name and color. The app creates the starter files.
-- **Recent stories**: up to 8, each with a "Forget" action.
+- **Recent stories**: the 5 newest, then "Show all N" (with a "Find a story" box past 10); each has "Rename" and "Forget". The newest (the Continue button) can be renamed too. Opening files that were opened in this browser before asks: continue that copy, or open a new copy (named "story (2)", …).
 - If the browser has unsaved work newer than the files on disk: a banner "Restore unsaved work from <time>?"
 - In non-Chromium browsers: a single short note explaining that saving goes to the browser, and that Download hands over the files.
 

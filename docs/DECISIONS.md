@@ -222,3 +222,10 @@ One line of reasoning per decision. Newest at the bottom of each section.
 - **The "+" menu puts a status on the message directly above.** If that message already has the same kind of status, it is selected instead of getting a second one. With no message directly above (top of a scene, after replies or a condition), the status items are disabled with a tooltip.
 - **TAG008 (warning)** flags a status-only line that a message follows (lines that output nothing in between are skipped). Quick fix "Put on the message above" (also a button in the inspector) moves the tags onto the message above and deletes the line. It is offered only when the line has nothing but status tags, no comment, and the message above has none of the same kind. Status lines before replies, a go-to line or the end of a scene aren't flagged.
 - `fixtures/broken/expected-problems.txt` gained `TAG008 ink:12` and `TAG008 ink:17`: the story file is unchanged; the new rule finds two status lines already in it.
+
+## All stories on the start screen
+
+- The app now remembers up to 200 stories (was 8; older ones were dropped). The start screen shows the 5 newest under "Recent stories" and a "Show all N" link; the full list gets a "Find a story" box when it has more than 10. Stories dropped before this change can't be listed again; reopening one adds it back.
+- **Opening the same files again (browsers without folder access)** asks first: "You already have “story” in this browser, last changed …" with **Continue that one** (the newest copy opened from a .ink file of that name, picked files ignored), **Open as a new copy** and **Cancel**. Before, every "Open files…" silently made another copy with the same name.
+- **A new copy gets a name no other story has** ("story (2)", "story (3)"; case ignored).
+- **Stories can be renamed on the start screen** ("Rename" in the list, and under the Continue button for the newest). Enter or leaving the box saves, Escape cancels, a blank name changes nothing. The name is the start screen's and the top bar's only: folders and files are never renamed. A renamed folder story keeps its name when it is opened again.

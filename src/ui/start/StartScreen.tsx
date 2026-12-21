@@ -16,6 +16,14 @@ async function readFiles(list: FileList | File[]): Promise<PickedFile[]> {
   );
 }
 
+/** Files that were opened in this browser before, waiting for "continue or new copy". */
+interface Copy {
+  entry: RecentStory;
+  files: PickedFile[];
+  /** When that copy last changed (its newest version). */
+  at: number;
+}
+
 interface Unsaved {
   entry: RecentStory;
   at: number;
@@ -26,6 +34,7 @@ export function StartScreen() {
   const [unsaved, setUnsaved] = useState<Unsaved>();
   const [error, setError] = useState<string>();
   const [creating, setCreating] = useState(false);
+  const [copy, setCopy] = useState<Copy>();
   const input = useRef<HTMLInputElement>(null);
   const kind = session.env.kind;
 
@@ -54,10 +63,18 @@ export function StartScreen() {
       return { ok: false as const, error: String(e) };
     }
   };
-  const openFiles = async (files: FileList | null) => {
-    if (files && files.length > 0) await run(session.openFiles(await readFiles(files)));
+  const openFiles = async (list: FileList | null) => {
+    if (!list || list.length === 0) return;
+    const files = await readFiles(list);
+    const r = await run(session.openFiles(files));
+    if (!r.ok && 'copyOf' in r) {
+      const at = (await session.env.history.latest(r.copyOf.key))?.timestamp;
+      setCopy({ entry: r.copyOf, files, at: at ?? r.copyOf.lastOpened });
+    }
   };
   const forget = async (key: string) => setRecent(await session.env.recents.forget(key));
+  const rename = async (key: string, name: string) =>
+    setRecent(await session.env.recents.rename(key, name));
   const memoryFolders = kind === 'memory' ? [...(session.env.disk?.folders.keys() ?? [])] : [];
   const [latest, ...others] = recent;
 
@@ -91,6 +108,40 @@ export function StartScreen() {
         </div>
       ) : null}
 
+      {copy ? (
+        <div className="banner copy-of" role="alertdialog" aria-label="Opened before">
+          <p>
+            You already have “{copy.entry.name}” in this browser, last changed {formatWhen(copy.at)}
+            .
+          </p>
+          <div className="actions">
+            <button
+              type="button"
+              className="btn primary"
+              onClick={() => {
+                setCopy(undefined);
+                void run(session.continueRecent(copy.entry));
+              }}
+            >
+              Continue that one
+            </button>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                setCopy(undefined);
+                void run(session.openFiles(copy.files, true));
+              }}
+            >
+              Open as a new copy
+            </button>
+            <button type="button" className="btn" onClick={() => setCopy(undefined)}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      ) : null}
+
       {creating ? (
         <NewStoryForm
           onCancel={() => setCreating(false)}
@@ -107,6 +158,15 @@ export function StartScreen() {
             >
               Continue “{latest.name}”<small>Last opened {formatWhen(latest.lastOpened)}</small>
             </button>
+          ) : null}
+          {latest ? (
+            <div className="latest-rename">
+              <Rename
+                name={latest.name}
+                label={`Rename “${latest.name}”`}
+                onRename={(n) => void rename(latest.key, n)}
+              />
+            </div>
           ) : null}
           {kind === 'fs' ? (
             <button
@@ -145,26 +205,12 @@ export function StartScreen() {
       {error ? <p className="error">{error}</p> : null}
 
       {others.length > 0 ? (
-        <section className="recent">
-          <h2>Recent stories</h2>
-          <ul>
-            {others.map((r) => (
-              <li key={r.key}>
-                <button
-                  type="button"
-                  className="link"
-                  onClick={() => void run(session.continueRecent(r))}
-                >
-                  {r.name}
-                </button>
-                <span className="muted">{formatWhen(r.lastOpened)}</span>
-                <button type="button" className="link muted" onClick={() => void forget(r.key)}>
-                  Forget
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
+        <RecentList
+          stories={others}
+          onOpen={(r) => void run(session.continueRecent(r))}
+          onForget={(key) => void forget(key)}
+          onRename={(key, name) => void rename(key, name)}
+        />
       ) : null}
 
       {memoryFolders.length > 0 ? (
@@ -190,5 +236,122 @@ export function StartScreen() {
         </p>
       ) : null}
     </main>
+  );
+}
+
+/** How many recent stories show before "Show all". */
+const FIRST = 5;
+
+/** Recent stories: the newest few, then all of them, with a search box when there are many. */
+function RecentList({
+  stories,
+  onOpen,
+  onForget,
+  onRename,
+}: {
+  stories: RecentStory[];
+  onOpen: (r: RecentStory) => void;
+  onForget: (key: string) => void;
+  onRename: (key: string, name: string) => void;
+}) {
+  const [all, setAll] = useState(false);
+  const [query, setQuery] = useState('');
+  const q = query.trim().toLowerCase();
+  const shown = all
+    ? stories.filter((r) => !q || r.name.toLowerCase().includes(q))
+    : stories.slice(0, FIRST);
+  return (
+    <section className="recent" data-testid="recent">
+      <h2>Recent stories</h2>
+      {all && stories.length > 10 ? (
+        <input
+          type="search"
+          className="recent-search"
+          placeholder="Find a story"
+          aria-label="Find a story"
+          value={query}
+          autoFocus
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      ) : null}
+      <ul>
+        {shown.map((r) => (
+          <li key={r.key}>
+            <button type="button" className="link" onClick={() => onOpen(r)}>
+              {r.name}
+            </button>
+            <span className="muted">{formatWhen(r.lastOpened)}</span>
+            <Rename name={r.name} onRename={(n) => onRename(r.key, n)} />
+            <button type="button" className="link muted" onClick={() => onForget(r.key)}>
+              Forget
+            </button>
+          </li>
+        ))}
+      </ul>
+      {all && shown.length === 0 ? <p className="muted">No story matches “{query}”.</p> : null}
+      {stories.length > FIRST ? (
+        <button
+          type="button"
+          className="link"
+          onClick={() => {
+            setAll((v) => !v);
+            setQuery('');
+          }}
+        >
+          {all ? 'Show fewer' : `Show all ${stories.length}`}
+        </button>
+      ) : null}
+    </section>
+  );
+}
+
+/** "Rename", then a name box: Enter or leaving it saves, Escape cancels. */
+function Rename({
+  name,
+  label = 'Rename',
+  onRename,
+}: {
+  name: string;
+  label?: string;
+  onRename: (name: string) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(name);
+  const done = useRef(false);
+  if (!editing) {
+    return (
+      <button
+        type="button"
+        className="link muted"
+        onClick={() => {
+          done.current = false;
+          setValue(name);
+          setEditing(true);
+        }}
+      >
+        {label}
+      </button>
+    );
+  }
+  const finish = (save: boolean) => {
+    if (done.current) return;
+    done.current = true;
+    if (save && value.trim() && value.trim() !== name) onRename(value);
+    setEditing(false);
+  };
+  return (
+    <input
+      className="rename-input"
+      aria-label="Story name"
+      value={value}
+      autoFocus
+      onFocus={(e) => e.target.select()}
+      onChange={(e) => setValue(e.target.value)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') finish(true);
+        if (e.key === 'Escape') finish(false);
+      }}
+      onBlur={() => finish(true)}
+    />
   );
 }

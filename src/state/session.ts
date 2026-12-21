@@ -24,7 +24,7 @@ import {
 import type { History, SnapshotMeta } from '../storage/history';
 import { MemoryDisk } from '../storage/memory';
 import { readStory } from '../storage/read';
-import type { RecentStories, RecentStory } from '../storage/recent';
+import { uniqueName, type RecentStories, type RecentStory } from '../storage/recent';
 import { useStore } from './store';
 
 export interface SessionEnv {
@@ -39,7 +39,11 @@ export interface SessionEnv {
 }
 
 export type OpenResult =
-  { ok: true } | { ok: false; error: string } | { ok: false; cancelled: true };
+  | { ok: true }
+  | { ok: false; error: string }
+  | { ok: false; cancelled: true }
+  /** These files were opened in this browser before: continue that copy, or open a new one? */
+  | { ok: false; copyOf: RecentStory };
 
 const uuid = () =>
   globalThis.crypto?.randomUUID?.() ??
@@ -138,15 +142,21 @@ export class Session {
   }
 
   /** "Open files…" or files dropped on the page (fallback). */
-  async openFiles(files: PickedFile[]): Promise<OpenResult> {
+  async openFiles(files: PickedFile[], asNewCopy = false): Promise<OpenResult> {
     const picked = pickSources(files);
     if (!picked.ok) return picked;
+    if (!asNewCopy) {
+      const copy = await this.env.recents.copyOf(picked.storyFile);
+      if (copy) return { ok: false, copyOf: copy };
+    }
     const present: Partial<Sources> = { ink: picked.sources.ink };
     if (!picked.missing.includes('characters.json')) present.characters = picked.sources.characters;
     if (!picked.missing.includes('endings.json')) present.endings = picked.sources.endings;
-    const name = picked.storyFile.replace(/\.ink$/i, '');
+    const names = (await this.env.recents.list()).map((r) => r.name);
+    const name = uniqueName(names, picked.storyFile.replace(/\.ink$/i, ''));
     await this.openFolder(
       new BrowserFolder(`browser:${uuid()}`, name, present, picked.lastModified, picked.storyFile),
+      { source: picked.storyFile },
     );
     return { ok: true };
   }

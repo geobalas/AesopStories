@@ -185,6 +185,27 @@ describe('session', () => {
     expect(st().sources!.ink).toContain('// @pos a 1 2');
     expect(st().sources!.characters).toBe('[]\n');
   });
+
+  it('opening the same files again asks first; a new copy gets its own name', async () => {
+    const fb = new Session({ kind: 'fallback', history, recents });
+    session.dispose();
+    session = fb;
+    const files = [{ name: 'story.ink', text: '=== a ===\nHi # from:x\n' }];
+    expect((await fb.openFiles(files)).ok).toBe(true);
+    const first = (await recents.list())[0]!;
+    expect(first).toMatchObject({ name: 'story', source: 'story.ink' });
+    await fb.close();
+    const again = await fb.openFiles(files);
+    expect(again).toEqual({ ok: false, copyOf: expect.objectContaining({ key: first.key }) });
+    expect(st().story).toBeUndefined();
+    expect((await fb.openFiles(files, true)).ok).toBe(true);
+    expect(st().story?.name).toBe('story (2)');
+    expect((await recents.list()).map((r) => r.name)).toEqual(['story (2)', 'story']);
+    // The newest copy is the one offered next time.
+    await fb.close();
+    const third = await fb.openFiles(files);
+    expect(!third.ok && 'copyOf' in third && third.copyOf.name).toBe('story (2)');
+  });
 });
 
 describe('raw Ink editor', () => {
