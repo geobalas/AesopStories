@@ -351,6 +351,10 @@ function useItemKeys(
       }
       if (e.altKey) {
         // only Alt+↑/↓ below
+      } else if (e.key === 'p' || e.key === 'P') {
+        e.preventDefault();
+        st.togglePlay();
+        return;
       } else if (e.key === 'n' || e.key === 'N') {
         const box = document.querySelector('.canvas')?.getBoundingClientRect();
         if (!box) return;

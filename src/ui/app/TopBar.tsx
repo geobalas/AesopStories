@@ -146,6 +146,7 @@ export function TopBar({ problems }: { problems: Problem[] }) {
         </button>
       </span>
       <span className="spacer" />
+      <PlayButton />
       <ProblemsBadge problems={problems} />
       <button
         type="button"
@@ -175,5 +176,22 @@ export function TopBar({ problems }: { problems: Problem[] }) {
       ) : null}
       <ViewMenu />
     </header>
+  );
+}
+
+function PlayButton() {
+  const open = useStore((s) => s.playOpen);
+  const toggle = useStore((s) => s.togglePlay);
+  return (
+    <button
+      type="button"
+      className="btn"
+      data-testid="play-toggle"
+      aria-pressed={open}
+      title="Play the story in a chat preview (P)"
+      onClick={() => toggle()}
+    >
+      {open ? '■ Stop' : '▶ Play'}
+    </button>
   );
 }

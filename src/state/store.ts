@@ -171,6 +171,12 @@ export interface AppState {
   /** Whether the story notes editor is open over the canvas. */
   notesOpen: boolean;
   openNotes(open: boolean): void;
+  /** The Play panel (replaces the inspector while open). */
+  playOpen: boolean;
+  togglePlay(open?: boolean): void;
+  /** The scene the Play preview is in, highlighted on the canvas. */
+  playingKnot: string | null;
+  setPlayingKnot(knot: string | null): void;
 }
 
 const VIEW_KEY = 'story-graph:view';
@@ -241,6 +247,8 @@ export const useStore = create<AppState>()((set, get) => ({
   rawEditor: null,
   sidebarItem: null,
   notesOpen: false,
+  playOpen: false,
+  playingKnot: null,
   focusRequest: null,
   panels: load(PANELS_KEY, DEFAULT_PANELS),
   condTabs: load<Record<string, number>>(TABS_KEY, {}),
@@ -265,6 +273,8 @@ export const useStore = create<AppState>()((set, get) => ({
       rawEditor: null,
       sidebarItem: null,
       notesOpen: false,
+      playOpen: false,
+      playingKnot: null,
     });
     lastMerge = undefined;
   },
@@ -287,6 +297,8 @@ export const useStore = create<AppState>()((set, get) => ({
       rawEditor: null,
       sidebarItem: null,
       notesOpen: false,
+      playOpen: false,
+      playingKnot: null,
     });
     lastMerge = undefined;
   },
@@ -402,6 +414,13 @@ export const useStore = create<AppState>()((set, get) => ({
   },
   openNotes(open) {
     set({ notesOpen: open });
+  },
+  togglePlay(open) {
+    const next = open ?? !get().playOpen;
+    set(next ? { playOpen: true } : { playOpen: false, playingKnot: null });
+  },
+  setPlayingKnot(knot) {
+    if (get().playingKnot !== knot) set({ playingKnot: knot });
   },
   requestFocus(field) {
     set({ focusRequest: { field, seq: (get().focusRequest?.seq ?? 0) + 1 } });

@@ -16,6 +16,7 @@ import { TopBar } from './TopBar';
 import { Sidebar } from '../panels/Sidebar';
 import { RawInkEditor } from '../raw/RawInkEditor';
 import { NotesOverlay } from '../panels/NotesPanel';
+import { PlayPanel } from '../play/PlayPanel';
 import { Inspector } from '../inspector';
 import { useCompiler } from './useCompiler';
 import { useSessionEvents } from './useSessionEvents';
@@ -24,6 +25,7 @@ function Editor() {
   useCompiler();
   const problems = useProblems();
   const byKnot = useMemo(() => groupByKnot(problems), [problems]);
+  const playOpen = useStore((s) => s.playOpen);
   return (
     <ProblemsByKnotContext.Provider value={byKnot}>
       <TopBar problems={problems} />
@@ -35,7 +37,7 @@ function Editor() {
           <ProblemsPanel problems={problems} />
           <NotesOverlay />
         </div>
-        <Inspector />
+        {playOpen ? <PlayPanel /> : <Inspector />}
         <VersionsPanel />
       </div>
       <CompareDialog />

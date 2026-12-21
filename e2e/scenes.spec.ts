@@ -222,7 +222,8 @@ test('replies that rejoin: "+" after the last reply adds a rejoin point and a me
   await focusCard(page, 'pc');
   const card = page.locator('[data-scene="pc"]');
   // Two replies: the first takes over the scene's -> END, the second continues.
-  await card.getByTestId('insert-plus').first().click({ force: true });
+  // Clicked on the element itself: the canvas may still be moving to the new card.
+  await card.getByTestId('insert-plus').first().dispatchEvent('click');
   await page.getByRole('menuitem', { name: 'Reply', exact: true }).click();
   await page.getByTestId('reply-label').fill('Yes');
   await page.getByTestId('reply-label').press('Enter');
@@ -233,7 +234,7 @@ test('replies that rejoin: "+" after the last reply adds a rejoin point and a me
   await page.keyboard.press('Enter');
   await expect.poll(() => ink(page)).toContain('=== pc ===\n* [Yes] -> END\n* [No]\n');
 
-  await card.getByTestId('insert-plus').last().click({ force: true });
+  await card.getByTestId('insert-plus').last().dispatchEvent('click');
   await page.getByRole('menuitem', { name: 'Rejoin point' }).click();
   await page.keyboard.type('Okay, listen.');
   await page.keyboard.press('Enter');

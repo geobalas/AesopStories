@@ -201,3 +201,17 @@ One line of reasoning per decision. Newest at the bottom of each section.
 - **Number facts can be set, increased or decreased** from the fact-change inspector ("Set to a value" / "Increase by" / "Decrease by"). They're written as `~ x = 3`, `~ x += 2` and `~ x -= 2`. Switching keeps the number in the field. Changing only the number patches just the number.
 - **Existing `~ x++` and `~ x--` lines** show as increase / decrease by 1 and stay as written until edited; editing one rewrites it as `+= n` / `-= n` (or `= n`).
 - **Other facts are only set.** Moving an increase line to a true/false or text fact turns it into a set line with that fact's starting value; `+=`/`-=` on a non-number fact stays "edited as Ink".
+
+## Stage 11: Play preview
+
+- **The preview runs in its own copy of the compiler worker** (same script), so checking the story and playing it never wait for each other. The engine (`src/play/engine.ts`) and the tag→chat-event mapper (`src/play/events.ts`) are pure and tested in Node; the worker only passes messages.
+- **Start from:** each character's start scene, "This scene" (the selected one), or any scene. The default is the start of the first character who starts unlocked. Starting from a scene jumps straight there (`ChoosePathString`), so anything before the first scene other than story-fact declarations is skipped.
+- **Story facts at the start** lists every fact with its starting value; only changed values are applied. True/false, number and text facts get a matching input; facts whose starting value is other Ink are shown but not editable.
+- **Speeds:** Instant (default), ×60 and Real time. Waits are `delay`, `typing` and timed `busy`; at the slower speeds bubbles also appear 0.35 s apart, and a "Waiting … Skip" button shows everything at once. At Instant, wait rows read "(skipped)".
+- **Threads:** one per contact, in the order they first appear. Waits and status changes go to that contact's thread; the player's replies, lines without a sender and unlocks go to the thread of the latest message. The panel follows the newest thread unless the writer picks a tab.
+- **Rows:** lines without `# from:` show as grey italic rows (TAG001 flags them anyway); unknown tags as `# tag` rows; checkpoint, anchor and intro markers as small debug rows.
+- **Endings** show as a card over the chat with Restart and "Back to the chat" (the ending then stays as a button at the end of the chat). An ending missing from endings.json shows its id and says so.
+- **Runtime problems:** inkjs warnings (e.g. "ran out of content") appear inline in red and the story goes on; errors stop it. A step that outputs 2,000 lines without a choice is stopped as a probable loop. A story that doesn't compile lists the compiler errors instead of playing.
+- **Playing never edits the story**: nothing in the panel dispatches, so undo, the save status and the files are untouched. The playing scene has a green outline on the canvas, cleared when the panel closes.
+- **Unlocking a contact doesn't switch to their conversation** in the preview; it plays the Ink as written (how the game starts a second conversation is still an open question, CLAUDE.md §10).
+- **Play replaces the inspector while open**; the top bar has ▶ Play / ■ Stop and P toggles it.

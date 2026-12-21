@@ -43,6 +43,7 @@ export const SceneCard = memo(function SceneCard({ id, data }: NodeProps<CardNod
   const selected = useStore(
     (s) => s.selection?.knot === card.name && s.selection.cstId === undefined,
   );
+  const playing = useStore((s) => s.playingKnot === card.name);
   const ctx = useMemo(() => ({ knot: card.name, knotId }), [card.name, knotId]);
   const problems = useContext(ProblemsByKnotContext).get(card.name);
   const worst = problems?.[0]?.severity;
@@ -50,7 +51,7 @@ export const SceneCard = memo(function SceneCard({ id, data }: NodeProps<CardNod
   return (
     <CardContext.Provider value={ctx}>
       <div
-        className={`card${compact ? ' compact' : ''}${selected ? ' selected' : ''}`}
+        className={`card${compact ? ' compact' : ''}${selected ? ' selected' : ''}${playing ? ' playing' : ''}`}
         data-testid="card"
         data-scene={card.name}
         style={{ borderLeftColor: card.color }}
