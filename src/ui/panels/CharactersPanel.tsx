@@ -364,6 +364,9 @@ export function CharactersPanel() {
         </p>
       ) : (
         <>
+          {parsed.value.length === 0 ? (
+            <p className="muted">No characters yet. Every message is sent by one: add one below.</p>
+          ) : null}
           <ul className="facts">
             {parsed.value.map((c, i) => (
               <CharacterRow

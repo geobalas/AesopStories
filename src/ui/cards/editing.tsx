@@ -14,6 +14,7 @@ import {
 import { defaultSender, editContextOf, findItem } from '../../state/editing';
 import type { Character } from '../../format/files';
 import { useStore } from '../../state/store';
+import type { Derived } from '../../view/derive';
 import { useCard } from './CardContext';
 import { addRejoinAt, addReplyAt, insertAt, type MenuChoice } from './insert';
 
@@ -313,25 +314,37 @@ const STATUS_MENU: Array<{ choice: MenuChoice; label: string }> = [
 
 type Panel = 'main' | 'scenes' | 'endings';
 
-/** The thin "+" line between items; clicking it opens the insert menu. */
-export function InsertGap({ anchor }: { anchor: ItemAnchor }) {
-  const { knot } = useCard();
-  // A number, not an object: store selectors must return stable values.
-  const bits = useStore((s) => {
-    if (!s.derived) return 0;
-    const ctx = editContextOf(s.derived);
+/** What the "+" at each place offers, worked out once per story state (there can be hundreds). */
+const gapCache = new WeakMap<Derived, Map<string, number>>();
+
+function gapBits(d: Derived, anchor: ItemAnchor): number {
+  let cache = gapCache.get(d);
+  if (!cache) gapCache.set(d, (cache = new Map()));
+  const key =
+    'cstId' in anchor ? `${anchor.cstId}${anchor.where}` : `c${anchor.container}${anchor.where}`;
+  let bits = cache.get(key);
+  if (bits === undefined) {
+    const ctx = editContextOf(d);
     const o = insertOptions(ctx, anchor);
     const ending = !o.leave && endingContainer(ctx, anchor) !== undefined;
     const status = o.lines && messageAbove(ctx, anchor) !== undefined;
-    return (
+    bits =
       (o.lines ? 1 : 0) |
       (o.reply ? 2 : 0) |
       (o.leave ? 4 : 0) |
       (o.rejoin ? 8 : 0) |
       (ending ? 16 : 0) |
-      (status ? 32 : 0)
-    );
-  });
+      (status ? 32 : 0);
+    cache.set(key, bits);
+  }
+  return bits;
+}
+
+/** The thin "+" line between items; clicking it opens the insert menu. */
+export function InsertGap({ anchor }: { anchor: ItemAnchor }) {
+  const { knot } = useCard();
+  // A number, not an object: store selectors must return stable values.
+  const bits = useStore((s) => (s.derived ? gapBits(s.derived, anchor) : 0));
   const options = {
     lines: (bits & 1) > 0,
     reply: (bits & 2) > 0,

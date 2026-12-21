@@ -229,3 +229,17 @@ One line of reasoning per decision. Newest at the bottom of each section.
 - **Opening the same files again (browsers without folder access)** asks first: "You already have “story” in this browser, last changed …" with **Continue that one** (the newest copy opened from a .ink file of that name, picked files ignored), **Open as a new copy** and **Cancel**. Before, every "Open files…" silently made another copy with the same name.
 - **A new copy gets a name no other story has** ("story (2)", "story (3)"; case ignored).
 - **Stories can be renamed on the start screen** ("Rename" in the list, and under the Continue button for the newest). Enter or leaving the box saves, Escape cancels, a blank name changes nothing. The name is the start screen's and the top bar's only: folders and files are never renamed. A renamed folder story keeps its name when it is opened again.
+
+## Stage 12: Deploy and polish
+
+- **Hosting: GitHub Pages**, from the `deploy` job in `.github/workflows/ci.yml`. It runs only on pushes to `main`, after the `check` job (lint, types, unit, e2e) passes, builds with `BASE_PATH=/<repository>/` (`vite.config.ts` reads it; local builds stay at `/`), and publishes `dist/` with the official Pages actions. A plain static site: no service worker, no manifest. Pages caches `index.html` for up to 10 minutes, so a reload right after a deploy can still show the previous version for a while; the code files have content hashes, so a page never mixes two versions.
+- **Find (Cmd/Ctrl+F)** searches message text (variants included), reply labels, scene names and tags, ignoring case and accents. An item counts once (its text before its tags). Typing only counts matches; Enter / Shift+Enter (or ↑ ↓) select and centre the next / previous one, so the canvas doesn't jump while typing. Esc closes. Finding never edits.
+- **F** fits the whole story, with the same margins as opening a story and the Fit view button.
+- **Error boundary** around the editor (not the start screen): "Something went wrong. Your work is saved in Versions." with Try again, Copy details (message, stack, component stack, page, browser, time) and Back to the start screen. It also saves at once. The sources live in the store outside React, so autosave and versions keep working.
+- **Empty states:** a canvas without scenes ("No scenes yet" with New scene…), no characters, no endings (with what to do next), and Play without scenes (Start disabled). Notes, story facts, versions and problems already had theirs.
+- **Performance (3,000-line generated story, 188 scenes):** parse + analyse + validate + card views 18 ms; layout 35 ms in Node; open to first card 0.7 s in the browser; pan, zoom and dragging a card hold 60 fps; typing shows within a frame. Undo/redo of a text edit took ~320 ms to paint in the production build; now ~95 ms, after three changes:
+  - unchanged cards and links keep their previous objects (`deepEqual`, `src/view/equal.ts`), so React skips them and React Flow doesn't re-measure them;
+  - link labels use a portal that finds React Flow's label layer once, instead of `EdgeLabelRenderer`, which queries the DOM on every canvas change once per labelled link;
+  - each "+" gap's menu options are cached per story state instead of recomputed on every store change.
+  The benchmarks are in `tests/view/bench.test.ts` (enforced locally, reported on CI like the others).
+- **Writer guide screenshots** are part of the guide, so they are committed (`docs/guide/`), unlike report screenshots. They were taken from the Anna test story.

@@ -1,8 +1,28 @@
-import { BaseEdge, EdgeLabelRenderer, getBezierPath, type EdgeProps } from '@xyflow/react';
-import { memo } from 'react';
+import { BaseEdge, getBezierPath, useStore, type EdgeProps } from '@xyflow/react';
+import { memo, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import type { StoryFlowEdge } from '../../view/flow';
 
 const MAX_LABEL = 24;
+
+/** The label layer of each canvas, found once. */
+const labelLayers = new WeakMap<HTMLDivElement, Element>();
+
+/**
+ * Like React Flow's EdgeLabelRenderer, but finds the label layer once per
+ * canvas: that one looks it up in the DOM on every canvas change, once per
+ * labelled link, which is slow on big stories.
+ */
+function EdgeLabel({ children }: { children: ReactNode }) {
+  const dom = useStore((s) => s.domNode);
+  if (!dom) return null;
+  let layer = labelLayers.get(dom);
+  if (!layer) {
+    layer = dom.querySelector('.react-flow__edgelabel-renderer') ?? undefined;
+    if (layer) labelLayers.set(dom, layer);
+  }
+  return layer ? createPortal(children, layer) : null;
+}
 
 export const StoryEdge = memo(function StoryEdge(props: EdgeProps<StoryFlowEdge>) {
   const {
@@ -43,7 +63,7 @@ export const StoryEdge = memo(function StoryEdge(props: EdgeProps<StoryFlowEdge>
         }}
       />
       {label ? (
-        <EdgeLabelRenderer>
+        <EdgeLabel>
           <div
             className="edge-label"
             title={label}
@@ -54,7 +74,7 @@ export const StoryEdge = memo(function StoryEdge(props: EdgeProps<StoryFlowEdge>
           >
             {label.length > MAX_LABEL ? `${label.slice(0, MAX_LABEL - 1)}…` : label}
           </div>
-        </EdgeLabelRenderer>
+        </EdgeLabel>
       ) : null}
     </>
   );

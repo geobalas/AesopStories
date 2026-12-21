@@ -238,11 +238,19 @@ export function PlayPanel() {
             type="button"
             className="btn primary"
             data-testid="play-start-button"
+            disabled={story.knots.length === 0}
             onClick={begin}
           >
             {started ? 'Restart' : '▶ Start'}
           </button>
         </div>
+        {story.knots.length === 0 ? (
+          <p className="muted" data-testid="play-empty">
+            Add a scene with a message to play the story.
+          </p>
+        ) : !started ? (
+          <p className="muted">Press Start to read the story as the player would.</p>
+        ) : null}
       </div>
 
       {threads.length > 1 ? (

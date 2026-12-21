@@ -22,12 +22,17 @@ import { estimateCardSize } from '../../layout/sizes';
 import { editContextOf, findItem } from '../../state/editing';
 import { useStore } from '../../state/store';
 import { buildFlow, type StoryFlowEdge, type StoryFlowNode } from '../../view/flow';
+import { deepEqual } from '../../view/equal';
 import { insertAt } from '../cards/insert';
 import { SceneCard } from '../cards/SceneCard';
 import { NewScenePopover, type NewSceneRequest } from './NewScenePopover';
 import { FocusSceneContext } from './focus';
 import { LaneNode } from './LaneNode';
 import { StoryEdge } from './StoryEdge';
+import { FindBar } from './FindBar';
+
+/** How the whole story is fitted on screen (on open, the F key and the Fit view button). */
+const FIT_VIEW = { padding: 0.06, duration: 0 };
 
 const nodeTypes: NodeTypes = { card: SceneCard, lane: LaneNode };
 const edgeTypes: EdgeTypes = { story: StoryEdge };
@@ -73,6 +78,7 @@ function Flow() {
   const storyKey = useStore((s) => s.story?.key);
   const backEdges = useStore((s) => s.viewSettings.backEdges);
   const minimap = useStore((s) => s.viewSettings.minimap);
+  const sceneCount = useStore((s) => s.derived?.analysis.story.knots.length ?? 0);
   const condTabs = useStore((s) => s.condTabs);
   const compact = useStore((s) => s.viewSettings.compact);
   const current = useStore((s) => s.derived?.view);
@@ -103,18 +109,47 @@ function Flow() {
   // Before paint, so a new draft or editor exists before the next key press.
   // Rebuilt nodes keep their last measured size: React Flow hides a node it
   // hasn't measured, and a hidden card's text box doesn't take typing.
+  // A card or link whose content didn't change keeps its old object, so it
+  // isn't redrawn or re-measured (an edit usually touches one card).
   useLayoutEffect(
     () =>
       setNodes((prev) => {
-        const measured = new Map(prev.map((n) => [n.id, n.measured]));
+        const byId = new Map(prev.map((n) => [n.id, n]));
         return flow.nodes.map((n) => {
-          const m = measured.get(n.id);
+          const old = byId.get(n.id);
+          if (!old) return n;
+          if (
+            old.position.x === n.position.x &&
+            old.position.y === n.position.y &&
+            old.width === n.width &&
+            old.type === n.type &&
+            deepEqual(old.data, n.data)
+          )
+            return old;
+          const m = old.measured;
           return m?.width !== undefined && m.height !== undefined ? { ...n, measured: m } : n;
         });
       }),
     [flow.nodes, setNodes],
   );
-  useLayoutEffect(() => setEdges(flow.edges), [flow.edges, setEdges]);
+  useLayoutEffect(
+    () =>
+      setEdges((prev) => {
+        const byId = new Map(prev.map((e) => [e.id, e]));
+        return flow.edges.map((e) => {
+          const old = byId.get(e.id);
+          return old &&
+            old.source === e.source &&
+            old.target === e.target &&
+            old.sourceHandle === e.sourceHandle &&
+            old.targetHandle === e.targetHandle &&
+            deepEqual(old.data, e.data)
+            ? old
+            : e;
+        });
+      }),
+    [flow.edges, setEdges],
+  );
 
   // React Flow caches each card's handle positions until the card resizes.
   // Inserting or removing lines renumbers the items after them, so a card can
@@ -145,7 +180,7 @@ function Flow() {
   useEffect(() => {
     if (initialized && storyKey && fitted.current !== storyKey && nodes.length > 0) {
       fitted.current = storyKey;
-      void rf.fitView({ padding: 0.06, duration: 0 });
+      void rf.fitView(FIT_VIEW);
     }
   }, [initialized, storyKey, nodes.length, rf]);
 
@@ -269,7 +304,7 @@ function Flow() {
         panOnScroll={false}
       >
         <Background gap={24} size={1} />
-        <Controls showInteractive={false} />
+        <Controls showInteractive={false} fitViewOptions={FIT_VIEW} />
         {minimap ? (
           <MiniMap
             pannable
@@ -278,6 +313,24 @@ function Flow() {
           />
         ) : null}
       </ReactFlow>
+      {sceneCount === 0 && !newScene ? (
+        <div className="canvas-empty" data-testid="canvas-empty">
+          <h3>No scenes yet</h3>
+          <p className="muted">
+            A scene is one part of a conversation. Press N, or start with the button below.
+          </p>
+          <button
+            type="button"
+            className="btn primary"
+            onClick={() => {
+              const req = centreRequest(rf);
+              if (req) setNewScene(req);
+            }}
+          >
+            New scene…
+          </button>
+        </div>
+      ) : null}
       {layout.status === 'running' && nodes.length === 0 ? (
         <div className="status">Laying out scenes…</div>
       ) : null}
@@ -320,6 +373,22 @@ function unpinned(
     .map(cardAt);
 }
 
+/** "New scene" at the centre of the canvas (the N key and the empty canvas). */
+function centreRequest(
+  rf: ReactFlowInstance<StoryFlowNode, StoryFlowEdge>,
+  after?: string,
+): NewSceneRequest | undefined {
+  const box = document.querySelector('.canvas')?.getBoundingClientRect();
+  if (!box) return undefined;
+  return {
+    screen: { x: box.x + box.width / 2 - 120, y: box.y + box.height / 2 - 40 },
+    pos: rf.screenToFlowPosition({ x: box.x + box.width / 2, y: box.y + box.height / 2 }),
+    suggested: 'new_scene',
+    ...(after ? { after } : {}),
+    pin: unpinned(rf),
+  };
+}
+
 const isTyping = (t: EventTarget | null) =>
   t instanceof HTMLElement &&
   (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName));
@@ -327,7 +396,8 @@ const isTyping = (t: EventTarget | null) =>
 /**
  * Keys (UI_SPEC §11): Enter edits a message, Delete removes the item (or the
  * selected link), Alt+↑/↓ moves it, Esc clears the selection, M / R / W insert
- * a message / reply / wait after the selection, N opens "New scene".
+ * a message / reply / wait after the selection, N opens "New scene", P
+ * toggles the preview, F fits the view.
  */
 function useItemKeys(
   rf: ReactFlowInstance<StoryFlowNode, StoryFlowEdge>,
@@ -355,18 +425,15 @@ function useItemKeys(
         e.preventDefault();
         st.togglePlay();
         return;
-      } else if (e.key === 'n' || e.key === 'N') {
-        const box = document.querySelector('.canvas')?.getBoundingClientRect();
-        if (!box) return;
+      } else if (e.key === 'f' || e.key === 'F') {
         e.preventDefault();
-        const screen = { x: box.x + box.width / 2 - 120, y: box.y + box.height / 2 - 40 };
-        openNewScene({
-          screen,
-          pos: rf.screenToFlowPosition({ x: box.x + box.width / 2, y: box.y + box.height / 2 }),
-          suggested: 'new_scene',
-          ...(sel ? { after: sel.knot } : {}),
-          pin: unpinned(rf),
-        });
+        void rf.fitView(FIT_VIEW);
+        return;
+      } else if (e.key === 'n' || e.key === 'N') {
+        const req = centreRequest(rf, sel?.knot);
+        if (!req) return;
+        e.preventDefault();
+        openNewScene(req);
         return;
       } else if (sel && st.derived && ['m', 'M', 'r', 'R', 'w', 'W'].includes(e.key)) {
         const knotId = st.derived.analysis.story.knots.find((k) => k.name === sel.knot)?.cstId;
@@ -415,6 +482,7 @@ export function Canvas() {
       <ReactFlowProvider>
         <Flow />
       </ReactFlowProvider>
+      <FindBar />
     </div>
   );
 }

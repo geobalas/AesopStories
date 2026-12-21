@@ -13,6 +13,7 @@ import { StartScreen } from '../start';
 import { Banners, Toast } from './Banners';
 import { memoryReady, session } from './sessionInstance';
 import { TopBar } from './TopBar';
+import { ErrorBoundary } from './ErrorBoundary';
 import { Sidebar } from '../panels/Sidebar';
 import { RawInkEditor } from '../raw/RawInkEditor';
 import { NotesOverlay } from '../panels/NotesPanel';
@@ -62,7 +63,13 @@ export function App() {
   if (!ready) return <div className="app" />;
   return (
     <div className="app">
-      {hasStory ? <Editor /> : <StartScreen />}
+      {hasStory ? (
+        <ErrorBoundary onLeave={() => void session.close()}>
+          <Editor />
+        </ErrorBoundary>
+      ) : (
+        <StartScreen />
+      )}
       <Toast />
     </div>
   );

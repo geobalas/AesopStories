@@ -214,7 +214,11 @@ export function EndingsPanel() {
         </p>
       ) : (
         <>
-          {Object.keys(parsed.value).length === 0 ? <p className="muted">No endings yet.</p> : null}
+          {Object.keys(parsed.value).length === 0 ? (
+            <p className="muted">
+              No endings yet. Add one below, then choose it where the story ends.
+            </p>
+          ) : null}
           <ul className="facts">
             {Object.entries(parsed.value).map(([id, e]) => (
               <EndingRow
