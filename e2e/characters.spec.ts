@@ -60,11 +60,14 @@ test('add a second character with a start scene, then unlock them from the hub',
 
   // Unlock Marek from Anna's hub.
   await focusCard(page, 'hub');
-  const plus = page.locator('[data-scene="hub"]').getByTestId('insert-plus').first();
+  // Below Anna's message: Marek unlocks after it.
+  const plus = page.locator('[data-scene="hub"]').getByTestId('insert-plus').nth(1);
   await plus.hover();
   await plus.click();
   await page.getByRole('menuitem', { name: 'Unlock a contact' }).click();
-  await expect.poll(async () => (await files(page)).ink).toContain('=== hub ===\n# unlock:marek\n');
+  await expect
+    .poll(async () => (await files(page)).ink)
+    .toMatch(/=== hub ===\n\{&So what do I do\?[^\n]*# from:anna # unlock:marek\n\+ \[Stay/);
   await expect
     .poll(async () =>
       (await state(page)).edges.some((e) => e.source === 'hub' && e.target === 'marek_start'),

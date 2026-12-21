@@ -95,12 +95,19 @@ test('start from a scene with a story fact set, waits are skipped', async ({ pag
   await page.getByText('Story facts at the start').click();
   await page.getByTestId('play-fact-barricade_spot').fill('front');
   await page.getByTestId('play-start-button').click();
+  await expect(page.getByTestId('play-choice').first()).toBeVisible();
   const log = page.getByTestId('play-log');
   await expect(log).toContainText("Anyway. I've got the shelves at the front.");
   await expect(log).not.toContainText("Anyway. I've got the storage room door.");
   await expect(page.getByTestId('play-system').first()).toContainText('Anna is busy: resting');
   await expect(page.getByTestId('play-wait').first()).toHaveText('⏱ 20m (busy) (skipped)');
   await expect(page.locator('[data-scene="j_event"].card.playing')).toHaveCount(1);
+  // Rows follow each other in the chat: none overlaps the one before it.
+  const overlaps = await page.getByTestId('play-log').evaluate((log) => {
+    const boxes = [...log.children].map((c) => c.getBoundingClientRect());
+    return boxes.slice(1).filter((b, i) => b.top < boxes[i]!.bottom - 1).length;
+  });
+  expect(overlaps).toBe(0);
 
   // Restart with the default fact: the other branch.
   await page.getByTestId('play-fact-barricade_spot').fill('none');
@@ -184,4 +191,34 @@ test('real time waits can be skipped', async ({ page }) => {
   await expect(page.getByTestId('play-wait').first()).toHaveText('⏱ 20m (busy)');
   await expect(page.getByTestId('play-choice').first()).toBeVisible();
   await expect(page.getByTestId('play-log')).toContainText('What do I do??');
+});
+
+test('a status added below a message plays right after that message', async ({ page }) => {
+  await openFixture(page, 'anna');
+  const plus = page.locator('[data-scene="start"]').getByTestId('insert-plus').nth(1);
+  await plus.hover();
+  await plus.click();
+  await page.getByRole('menuitem', { name: 'Status: busy' }).click();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          (
+            window as unknown as {
+              __storyGraph: { store: { getState(): { sources: { ink: string } } } };
+            }
+          ).__storyGraph.store.getState().sources.ink,
+      ),
+    )
+    .toContain('Hello? # from:anna # busy:anna:busy\nIs anyone there?');
+  await openPlay(page);
+  await page.getByTestId('play-start-button').click();
+  await expect(page.getByTestId('play-choice').first()).toBeVisible();
+  const text = await page.getByTestId('play-log').innerText();
+  const hello = text.indexOf('Hello?');
+  const busy = text.indexOf('Anna is busy: busy');
+  const next = text.indexOf('Is anyone there?');
+  expect(hello).toBeGreaterThanOrEqual(0);
+  expect(busy).toBeGreaterThan(hello);
+  expect(next).toBeGreaterThan(busy);
 });

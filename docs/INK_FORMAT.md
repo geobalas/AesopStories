@@ -29,6 +29,7 @@ Give me a few minutes. # from:anna # busy:anna:searching-aisles:5m
 
 - **Tag text** is everything after `#` up to the next `#` or the end of the line, trimmed. Arguments are split on `:`. In `busy`, the third argument is the reason and the optional fourth is a duration.
 - A **tag-only line** (a line that holds only tags, e.g. `# ending:school`) attaches to the next content Ink outputs. The model represents it as a `tagline` item.
+- **Status tags take effect after the message on their line** (`busy`, `free`, `unlock`, `kill`, `logout`; `afterMessage` in `contract.ts`). So a status on a line of its own between two messages happens after the *second* one. The editor always writes a status on the message it follows; TAG008 flags status lines that a message follows.
 - Tags on a choice line belong to the choice. The game ignores them, and the editor keeps them as they are.
 - `\#` is an escaped hash and is part of the text, not a tag.
 

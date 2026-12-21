@@ -5,6 +5,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import {
   endingContainer,
+  messageAbove,
   insertOptions,
   messageEditText,
   neighbourItem,
@@ -321,12 +322,14 @@ export function InsertGap({ anchor }: { anchor: ItemAnchor }) {
     const ctx = editContextOf(s.derived);
     const o = insertOptions(ctx, anchor);
     const ending = !o.leave && endingContainer(ctx, anchor) !== undefined;
+    const status = o.lines && messageAbove(ctx, anchor) !== undefined;
     return (
       (o.lines ? 1 : 0) |
       (o.reply ? 2 : 0) |
       (o.leave ? 4 : 0) |
       (o.rejoin ? 8 : 0) |
-      (ending ? 16 : 0)
+      (ending ? 16 : 0) |
+      (status ? 32 : 0)
     );
   });
   const options = {
@@ -336,6 +339,8 @@ export function InsertGap({ anchor }: { anchor: ItemAnchor }) {
     rejoin: (bits & 8) > 0,
     /** Name the ending of the `-> END` that closes this scene or reply. */
     ending: (bits & 16) > 0,
+    /** A message directly above to put a status on. */
+    status: (bits & 32) > 0,
   };
   const [open, setOpen] = useState(false);
   const [panel, setPanel] = useState<Panel>('main');
@@ -427,9 +432,25 @@ export function InsertGap({ anchor }: { anchor: ItemAnchor }) {
                 </button>
               ) : null}
               {options.lines
-                ? STATUS_MENU.map((m) =>
-                    item(m.choice, m.label, () => insertAt(knot, anchor, m.choice)),
-                  )
+                ? STATUS_MENU.map((m) => (
+                    <button
+                      key={m.choice}
+                      type="button"
+                      role="menuitem"
+                      disabled={!options.status}
+                      title={
+                        options.status
+                          ? 'Happens after the message above'
+                          : 'A status happens after a message: add it below one'
+                      }
+                      onClick={() => {
+                        done();
+                        insertAt(knot, anchor, m.choice);
+                      }}
+                    >
+                      {m.label}
+                    </button>
+                  ))
                 : null}
             </>
           ) : panel === 'scenes' ? (

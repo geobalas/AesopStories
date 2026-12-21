@@ -49,7 +49,7 @@ Fixed width 280 px. From top to bottom:
    - **Divert row:** "→ scene" (solid edge) or "⇢ scene if …" (dashed edge). It has a handle. A back-edge shows as a "↩ scene" chip that is clickable (it jumps to the scene).
    - **End row:** a red chip "■ Ending: <ending title>".
    - **Raw block:** a grey monospace block showing the Ink text, read-only on the card, with "Edit as Ink" in the inspector.
-4. **Hover "+" affordance:** hovering between any two items shows a thin "+" line. Clicking it opens an insert menu: Message, Reply, Wait, Condition, Set story fact, Go to scene, Ending, Status (busy/free/unlock/kill).
+4. **Hover "+" affordance:** hovering between any two items shows a thin "+" line. Clicking it opens an insert menu: Message, Reply, Wait, Condition, Set story fact, Go to scene, Ending, Status (busy/free/unlock/kill). A status goes on the message directly above the "+" (the game applies it after that message); where there is no message directly above, the status items are disabled.
 
 Cards with problems get a small severity dot in the header. Hovering the dot lists the problems.
 

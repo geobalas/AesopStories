@@ -404,14 +404,14 @@ function EventRow({
       );
     case 'wait':
       return (
-        <div className="play-row wait" data-testid="play-wait">
+        <div className="play-row tone-wait" data-testid="play-wait">
           {e.text}
           {speed === 'instant' ? ' (skipped)' : ''}
         </div>
       );
     case 'system':
       return (
-        <div className={`play-row ${e.tone}`} data-testid="play-system">
+        <div className={`play-row tone-${e.tone}`} data-testid="play-system">
           {e.text}
           {jumpButton}
         </div>

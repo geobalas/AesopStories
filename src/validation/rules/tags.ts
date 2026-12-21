@@ -1,5 +1,7 @@
-/** TAG001–TAG007: the game's tag contract (src/format/contract.ts). */
+/** TAG001–TAG008: the game's tag contract (src/format/contract.ts). */
 import { isEndingId } from '../../edits/ops/endings';
+import { EditContext } from '../../edits/ops/context';
+import { strayStatus } from '../../edits/ops/status';
 import { CONTACT_ID_RE, tagSpec, type ArgKind } from '../../format/contract';
 import type { Item, Tag } from '../../semantics';
 import type { Ctx } from '../context';
@@ -68,6 +70,7 @@ const unknownContact = (id: string) =>
   `“${id}” isn't a character in characters.json. Add the character, or choose another.`;
 
 export function tagRules(ctx: Ctx): void {
+  strayStatusRule(ctx);
   let prev: Item | undefined;
   for (const { item } of ctx.items) {
     const loc = ctx.at(item.cstId);
@@ -165,4 +168,32 @@ function createCharacter(ctx: Ctx, id: string): QuickFix[] | undefined {
 function createEnding(ctx: Ctx, id: string): QuickFix[] | undefined {
   if (!ctx.input.endings.ok || !isEndingId(id)) return undefined;
   return [{ label: 'Create ending', op: { type: 'addEnding', id } }];
+}
+
+const snippet = (text: string) => (text.length > 40 ? `${text.slice(0, 39).trimEnd()}…` : text);
+
+/** TAG008: a status line that the game applies after the next message, not where it is. */
+function strayStatusRule(ctx: Ctx): void {
+  let ectx: EditContext | undefined;
+  const messages = new Map<number, string>();
+  for (const { item } of ctx.items) {
+    if (item.t === 'message') messages.set(item.cstId, item.text.plain.trim());
+  }
+  for (const { item } of ctx.items) {
+    if (item.t !== 'tagline' || !item.tags.some((t) => t.spec?.afterMessage)) continue;
+    ectx ??= new EditContext(ctx.input.src, ctx.input.doc, ctx.story);
+    const stray = strayStatus(ectx, item.cstId);
+    if (!stray) continue;
+    const next = messages.get(stray.next.id);
+    const after = next ? `the next message (“${snippet(next)}”)` : 'the next message';
+    ctx.add(
+      'TAG008',
+      'warning',
+      `The game shows this status after ${after}, not here. Put it on the message it should follow.`,
+      ctx.at(item.cstId),
+      stray.above
+        ? [{ label: 'Put on the message above', op: { type: 'moveStatusUp', cstId: item.cstId } }]
+        : undefined,
+    );
+  }
 }

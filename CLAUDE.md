@@ -337,6 +337,7 @@ Rules run on every change (pure, fast). The inkjs compile runs in a worker, debo
 | TAG005 | error | Wrong tag arity, or a colon inside a busy reason |
 | TAG006 | error | `# ending:` id missing from `endings.json` (quick fix: create ending) |
 | TAG007 | warning | Duplicate tag kind on one line (e.g. two `from`) |
+| TAG008 | warning | Status tag on a line of its own before a message (the game applies it after that message; quick fix: put it on the message above) |
 | FLOW001 | error | Divert to a knot that doesn't exist (quick fix: create scene) |
 | FLOW002 | warning | Scene unreachable from any root |
 | FLOW003 | warning | Scene can run out of content (no choice, divert or END on some path) |

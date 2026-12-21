@@ -31,6 +31,12 @@ export interface TagSpec {
   name: string;
   variants: TagVariant[];
   appliesTo: 'message' | 'any';
+  /**
+   * The game applies it after showing the message on its line. A tag on a line
+   * of its own is attached by Ink to the next message, so it happens after
+   * that one.
+   */
+  afterMessage?: true;
   ui: { label: string; icon: string; group: TagGroup };
 }
 
@@ -57,30 +63,35 @@ export const TAG_SPECS: readonly TagSpec[] = [
     name: 'logout',
     variants: [{ args: [] }],
     appliesTo: 'message',
+    afterMessage: true,
     ui: { label: 'Goes offline', icon: 'power', group: 'status' },
   },
   {
     name: 'unlock',
     variants: [{ args: ['contact'] }],
     appliesTo: 'any',
+    afterMessage: true,
     ui: { label: 'Unlock contact', icon: 'user-plus', group: 'flow' },
   },
   {
     name: 'busy',
     variants: [{ args: ['contact', 'reason'] }, { args: ['contact', 'reason', 'duration'] }],
     appliesTo: 'any',
+    afterMessage: true,
     ui: { label: 'Busy', icon: 'clock-pause', group: 'status' },
   },
   {
     name: 'free',
     variants: [{ args: ['contact'] }],
     appliesTo: 'any',
+    afterMessage: true,
     ui: { label: 'Free', icon: 'play', group: 'status' },
   },
   {
     name: 'kill',
     variants: [{ args: ['contact'] }],
     appliesTo: 'any',
+    afterMessage: true,
     ui: { label: 'Dies', icon: 'skull', group: 'status' },
   },
   {
@@ -233,3 +244,6 @@ export function resolveRoots(input: RootInput): ResolvedRoot[] {
   }
   return roots;
 }
+
+/** Whether a tag takes effect after the message on its line (busy, unlock, …). */
+export const afterMessage = (name: string): boolean => tagSpec(name)?.afterMessage === true;

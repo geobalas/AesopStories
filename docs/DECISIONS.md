@@ -215,3 +215,10 @@ One line of reasoning per decision. Newest at the bottom of each section.
 - **Playing never edits the story**: nothing in the panel dispatches, so undo, the save status and the files are untouched. The playing scene has a green outline on the canvas, cleared when the panel closes.
 - **Unlocking a contact doesn't switch to their conversation** in the preview; it plays the Ink as written (how the game starts a second conversation is still an open question, CLAUDE.md §10).
 - **Play replaces the inspector while open**; the top bar has ▶ Play / ■ Stop and P toggles it.
+
+## Statuses go on the message they follow (after stage 11)
+
+- **The game applies busy, free, unlock, kill and logout after the message on their line** (confirmed by the developer). Ink attaches a tag-only line to the next message, so a status written on its own line between two messages happens after the second one, while the card showed it between them.
+- **The "+" menu puts a status on the message directly above.** If that message already has the same kind of status, it is selected instead of getting a second one. With no message directly above (top of a scene, after replies or a condition), the status items are disabled with a tooltip.
+- **TAG008 (warning)** flags a status-only line that a message follows (lines that output nothing in between are skipped). Quick fix "Put on the message above" (also a button in the inspector) moves the tags onto the message above and deletes the line. It is offered only when the line has nothing but status tags, no comment, and the message above has none of the same kind. Status lines before replies, a go-to line or the end of a scene aren't flagged.
+- `fixtures/broken/expected-problems.txt` gained `TAG008 ink:12` and `TAG008 ink:17`: the story file is unchanged; the new rule finds two status lines already in it.

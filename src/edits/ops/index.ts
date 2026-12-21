@@ -84,6 +84,7 @@ import {
   replaceSceneText,
 } from './scenes';
 import { addTagPatches, removeTagPatches, setTagPatches } from './tags';
+import { strayStatus } from './status';
 
 export type { CardMove } from './layout';
 export type { ItemAnchor, NewItem } from './messages';
@@ -112,6 +113,7 @@ export { EditContext, mapOffset } from './context';
 export { canAddItem, canInsertAt, messageEditText, neighbourItem, plainLineText } from './messages';
 export { insertOptions, replyAnchorOf, type InsertOptions } from './insertOptions';
 export { orderTags } from './tags';
+export { messageAbove, strayStatus, type StrayStatus } from './status';
 export { isLiteral, varRefs, type VarRef } from './vars';
 export { SEQUENCE_PREFIX, sequenceVariants } from './cycles';
 
@@ -140,6 +142,8 @@ export type EditOp =
   /** Change a tag's body (`cstId` is the tag's); empty removes it. */
   | { type: 'setTag'; cstId: NodeId; body: string }
   | { type: 'removeTag'; cstId: NodeId }
+  /** Moves a status line's tags onto the message above (where the game applies them). */
+  | { type: 'moveStatusUp'; cstId: NodeId }
   /** Reply label; `ink` writes it as Ink (labels with `{…}` or mixed text). */
   | { type: 'setReplyLabel'; cstId: NodeId; text: string; ink?: boolean }
   /** "Disappears after use" ↔ "Always available". */
@@ -281,6 +285,30 @@ export function computePatches(
       return setTagPatches(ctx(), op.cstId, op.body);
     case 'removeTag':
       return removeTagPatches(ctx(), op.cstId);
+    case 'moveStatusUp': {
+      const stray = strayStatus(ctx(), op.cstId);
+      if (!stray?.above) return { patches: [] };
+      const start = stray.above.span.start;
+      const above = (c: EditContext) => nodeAt(c.doc, 'ContentLine', start);
+      return compose(first, [
+        ...stray.bodies.map((body) => (c: EditContext) => {
+          const m = above(c);
+          return m ? addTagPatches(c, m.id, body) : { patches: [] };
+        }),
+        {
+          run: (c) => {
+            const m = above(c);
+            if (!m) return { patches: [] };
+            const { items, index } = c.siblings(m);
+            const line = items[index + 1];
+            return line?.kind === 'TagLine'
+              ? { patches: [c.deleteLines(line)], select: m.span.start }
+              : { patches: [] };
+          },
+          select: true,
+        },
+      ]);
+    }
     case 'setReplyLabel':
       return setReplyLabel(ctx(), op.cstId, op.text, op.ink);
     case 'toggleSticky':
@@ -604,6 +632,8 @@ export function describeOp(op: EditOp): string {
       return `Change ${tagWord(op.body)}`;
     case 'removeTag':
       return 'Remove tag';
+    case 'moveStatusUp':
+      return 'Move status onto the message above';
     case 'setReplyLabel':
       return 'Edit reply';
     case 'toggleSticky':

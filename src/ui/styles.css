@@ -2109,16 +2109,17 @@ button {
   text-align: center;
   max-width: 90%;
 }
+/* Rows are in the chat's flow; never the app's floating status banner. */
 .play-row .play-jump {
   position: static;
 }
-.play-row.danger {
+.play-row.tone-danger {
   color: var(--danger);
 }
-.play-row.flow {
+.play-row.tone-flow {
   color: var(--accent);
 }
-.play-row.debug {
+.play-row.tone-debug {
   font-style: italic;
 }
 .play-error {
@@ -2185,4 +2186,19 @@ button {
 }
 .play-ending-card h3 {
   margin: 4px 0 10px;
+}
+
+/* A status line the game applies later than it looks (TAG008). */
+.callout.warning {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  padding: 8px 10px;
+  border: 1px solid var(--amber);
+  border-radius: 6px;
+  background: #fdf6e3;
+  font-size: 12px;
+}
+.callout.warning p {
+  margin: 0;
 }

@@ -3,7 +3,7 @@
  * story summary and view settings when nothing is selected.
  */
 import { useRef } from 'react';
-import { messageEditText } from '../../edits';
+import { messageEditText, strayStatus } from '../../edits';
 import type { Character } from '../../format/files';
 import type { Item, MessageItem, TagLineItem } from '../../semantics';
 import { defaultSender, editContextOf, findItem } from '../../state/editing';
@@ -186,10 +186,36 @@ function TagLineForm({ item, knot }: { item: TagLineItem; knot: string }) {
   const sender = useStore((s) =>
     s.derived ? defaultSender(s.derived, knot, item.cstId) : undefined,
   );
+  // 0: fine; 1: a status the game shows after the next message; 2: and it can move up.
+  const stray = useStore((s) => {
+    if (!s.derived) return 0;
+    const st = strayStatus(editContextOf(s.derived), item.cstId);
+    return st ? (st.above ? 2 : 1) : 0;
+  });
   return (
     <div className="form" data-testid="tags-inspector">
       <h3>Status and waits</h3>
-      <p className="muted">These apply when the story reaches this point.</p>
+      {stray ? (
+        <div className="callout warning" data-testid="stray-status">
+          <p>
+            The game shows a status after the message on its line. On a line of its own, it happens
+            after the next message, not here.
+          </p>
+          {stray === 2 ? (
+            <button
+              type="button"
+              className="btn small"
+              onClick={() =>
+                useStore.getState().dispatch({ type: 'moveStatusUp', cstId: item.cstId })
+              }
+            >
+              Put on the message above
+            </button>
+          ) : null}
+        </div>
+      ) : (
+        <p className="muted">These apply when the story reaches this point.</p>
+      )}
       <TagList
         tags={item.tags}
         addable={[

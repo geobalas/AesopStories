@@ -20,6 +20,13 @@ function applyFix(sources: Sources, rule: string): Sources {
 }
 
 describe('quick fixes on a copy of fixtures/broken', () => {
+  it('Put on the message above clears one TAG008 and keeps the tag', () => {
+    const count = (s: Sources) => derive(s).problems.filter((p) => p.rule === 'TAG008').length;
+    const after = applyFix(BROKEN, 'TAG008');
+    expect(after.ink).toContain('From a stranger. # from:zed # unlock:kim\nWait a moment.');
+    expect(count(after)).toBe(count(BROKEN) - 1);
+  });
+
   it('Create ending clears TAG006 and keeps the endings.json style', () => {
     const before = derive(BROKEN).problems.filter((p) => p.rule === 'TAG006');
     expect(before.length).toBeGreaterThan(0);

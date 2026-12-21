@@ -24,6 +24,7 @@ describe('fixtures', () => {
         'TAG005',
         'TAG006',
         'TAG007',
+        'TAG008',
         'FLOW001',
         'FLOW002',
         'FLOW003',

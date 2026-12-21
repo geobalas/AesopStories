@@ -55,6 +55,32 @@ describe('tags', () => {
   });
 });
 
+describe('TAG008 status lines', () => {
+  it('warns about a status on its own line before a message, with a fix when it can move up', () => {
+    const ink = `${H}One. # from:sam\n# busy:sam:out:5m\nTwo. # from:sam\n-> END\n`;
+    const [p] = problemsOf(ink).filter((q) => q.rule === 'TAG008');
+    expect(p?.message).toBe(
+      'The game shows this status after the next message (“Two.”), not here. Put it on the message it should follow.',
+    );
+    expect(p?.location.line).toBe(4);
+    expect(p?.quickFixes?.[0]).toMatchObject({
+      label: 'Put on the message above',
+      op: { type: 'moveStatusUp' },
+    });
+  });
+
+  it('has no fix at the top of a scene, and no warning before a reply or the end', () => {
+    const top = problemsOf(`${H}# kill:sam\nBye. # from:sam\n-> END\n`).filter(
+      (q) => q.rule === 'TAG008',
+    );
+    expect(top).toHaveLength(1);
+    expect(top[0]?.quickFixes).toBeUndefined();
+    expect(only(`${H}Hi. # from:sam\n# busy:sam:x\n* [Ok] -> END\n`, 'TAG008')).toEqual([]);
+    expect(only(`${H}Hi. # from:sam\n# kill:sam\n-> END\n`, 'TAG008')).toEqual([]);
+    expect(only(`${H}Hi. # from:sam\n# delay:1m\nYo. # from:sam\n-> END\n`, 'TAG008')).toEqual([]);
+  });
+});
+
 describe('flow', () => {
   const ends = (body: string) => {
     const src = `=== a ===\n${body}`;

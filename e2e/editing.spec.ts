@@ -90,21 +90,29 @@ test('keys move and delete the selected message; the insert menu adds a status',
     .toContain('Is anyone there? # from:anna\nHello? # from:anna\n');
   await page.keyboard.press('Delete');
   await expect.poll(() => ink(page)).not.toContain('Hello? # from:anna');
-  const plus = card.getByTestId('insert-plus').first();
+  // A status happens after a message: none at the top of the scene.
+  const top = card.getByTestId('insert-plus').first();
+  await top.hover();
+  await top.click();
+  await expect(page.getByRole('menuitem', { name: 'Status: busy' })).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await page.locator('.canvas').click({ position: { x: 5, y: 5 } });
+  // Below a message, it goes on that message's line.
+  const plus = card.getByTestId('insert-plus').nth(1);
   await plus.hover();
   await plus.click();
   await page.getByRole('menuitem', { name: 'Status: busy' }).click();
-  await expect.poll(() => ink(page)).toContain('=== start ===\n# busy:anna:busy\nIs anyone there?');
-  const form = page.getByTestId('tags-inspector');
-  await expect(form).toBeVisible();
-  // A busy status added this way can be given a duration and a reason.
-  await form.getByRole('button', { name: '10m', exact: true }).click();
-  await expect.poll(() => ink(page)).toContain('\n# busy:anna:busy:10m\n');
-  await form.getByLabel('Reason').fill('checking');
-  await form.getByLabel('Reason').blur();
-  await expect.poll(() => ink(page)).toContain('\n# busy:anna:checking:10m\n');
-  await form.getByRole('button', { name: 'Clear', exact: true }).click();
-  await expect.poll(() => ink(page)).toContain('\n# busy:anna:checking\n');
+  await expect
+    .poll(() => ink(page))
+    .toContain('=== start ===\nIs anyone there? # from:anna # busy:anna:busy\nPlease.');
+  // The message's "After this message" can give it a duration and a reason.
+  await page.getByTestId('after-mode').selectOption('timed');
+  await expect.poll(() => ink(page)).toContain('# from:anna # busy:anna:busy:5m\n');
+  await page.getByTestId('busy-reason').fill('checking');
+  await page.getByTestId('busy-reason').blur();
+  await expect.poll(() => ink(page)).toContain('# from:anna # busy:anna:checking:5m\n');
+  await page.getByTestId('after-mode').selectOption('untimed');
+  await expect.poll(() => ink(page)).toContain('# from:anna # busy:anna:checking\nPlease.');
 });
 
 test('no "+" after a line that ends the story', async ({ page }) => {

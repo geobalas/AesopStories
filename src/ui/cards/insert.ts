@@ -2,7 +2,7 @@
  * Insert-menu actions and draft anchors for cards. They only read the store and
  * dispatch EditOps.
  */
-import { replyAnchorOf, type ItemAnchor } from '../../edits';
+import { messageAbove, replyAnchorOf, type ItemAnchor } from '../../edits';
 import { factType } from '../../semantics';
 import { defaultSender, editContextOf, findItem } from '../../state/editing';
 import { defaultCondition } from '../inspector/model';
@@ -64,11 +64,20 @@ export function insertAt(knot: string, anchor: ItemAnchor, choice: MenuChoice) {
     st.dispatch({ type: 'addItem', at: anchor, item: { kind: 'tags', tags: ['delay:1m'] } });
     return;
   }
+  // A status goes on the message above: the game applies it after that message.
+  const above = messageAbove(editContextOf(d), anchor);
+  const message = above ? findItem(d.analysis.story, above.id) : undefined;
+  if (message?.t !== 'message') return;
+  if (message.tags.some((t) => t.name === choice)) {
+    st.select({ knot, cstId: message.cstId });
+    return;
+  }
+  const sender = message.from ?? from;
   const chars = d.characters.ok ? d.characters.value : [];
-  const contact = choice === 'unlock' ? (chars.find((c) => c.id !== from)?.id ?? from) : from;
+  const contact = choice === 'unlock' ? (chars.find((c) => c.id !== sender)?.id ?? sender) : sender;
   if (!contact) return;
   const body = choice === 'busy' ? `busy:${contact}:busy` : `${choice}:${contact}`;
-  st.dispatch({ type: 'addItem', at: anchor, item: { kind: 'tags', tags: [body] } });
+  st.dispatch({ type: 'addTag', cstId: message.cstId, body });
 }
 
 /** Adds a reply at `anchor` and puts the cursor in its label. */
