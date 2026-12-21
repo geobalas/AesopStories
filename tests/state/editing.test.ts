@@ -9,7 +9,7 @@ const INK =
   '=== a ===\nHi # from:lee\n* [x]\n  In {f} # from:sam\n- Back # from:lee\n=== b ===\n=== lee_start ===\n';
 
 describe('editing helpers', () => {
-  const d = derive({ ink: INK, characters: CHARS, endings: '' });
+  const d = derive({ ink: INK, characters: CHARS, endings: '', intro: null });
   const ctx = editContextOf(d);
   const knotA = d.analysis.story.knots[0]!;
   const [hi, choice, gather] = knotA.body;

@@ -177,6 +177,16 @@ export interface AppState {
   /** The scene the Play preview is in, highlighted on the canvas. */
   playingKnot: string | null;
   setPlayingKnot(knot: string | null): void;
+  /**
+   * A request for the Intro panel to show (and focus) a screen, or its empty
+   * state when `index` is null; `seq` makes repeats count.
+   */
+  introFocus: { index: number | null; seq: number } | null;
+  /** Shows the sidebar and the Intro panel, focusing screen `index` if given. */
+  openIntro(index?: number): void;
+  /** Bumped by the Intro panel's Preview button: the Play panel plays the intro. */
+  introPreview: number;
+  previewIntro(): void;
 }
 
 const VIEW_KEY = 'story-graph:view';
@@ -249,6 +259,8 @@ export const useStore = create<AppState>()((set, get) => ({
   notesOpen: false,
   playOpen: false,
   playingKnot: null,
+  introFocus: null,
+  introPreview: 0,
   focusRequest: null,
   panels: load(PANELS_KEY, DEFAULT_PANELS),
   condTabs: load<Record<string, number>>(TABS_KEY, {}),
@@ -421,6 +433,13 @@ export const useStore = create<AppState>()((set, get) => ({
   },
   setPlayingKnot(knot) {
     if (get().playingKnot !== knot) set({ playingKnot: knot });
+  },
+  openIntro(index) {
+    if (get().panels.sidebarOpen === false) get().setPanels({ sidebarOpen: true });
+    set({ introFocus: { index: index ?? null, seq: (get().introFocus?.seq ?? 0) + 1 } });
+  },
+  previewIntro() {
+    set({ playOpen: true, introPreview: get().introPreview + 1 });
   },
   requestFocus(field) {
     set({ focusRequest: { field, seq: (get().focusRequest?.seq ?? 0) + 1 } });

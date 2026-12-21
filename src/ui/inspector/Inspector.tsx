@@ -292,6 +292,7 @@ function Summary() {
   });
   const chars = derived.characters.ok ? derived.characters.value.length : 0;
   const endings = derived.endings.ok ? Object.keys(derived.endings.value).length : 0;
+  const introScreens = derived.intro.ok ? derived.intro.value.screens.length : undefined;
   const n = (sev: string) => problems.filter((p) => p.severity === sev).length;
   return (
     <div className="form" data-testid="summary">
@@ -307,6 +308,10 @@ function Summary() {
         <dd>{chars}</dd>
         <dt>Endings</dt>
         <dd>{endings}</dd>
+        <dt>Intro screens</dt>
+        <dd data-testid="summary-intro">
+          {introScreens === undefined ? 'intro.json can’t be read' : introScreens}
+        </dd>
         <dt>Problems</dt>
         <dd>
           {n('error')} errors, {n('warning')} warnings

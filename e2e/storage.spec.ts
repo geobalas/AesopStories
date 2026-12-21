@@ -167,6 +167,10 @@ test('new story creates the starter files', async ({ page }) => {
   await page.getByRole('button', { name: 'Create story' }).click();
   await expect(page.locator('[data-scene="sam_start"]')).toBeVisible();
   expect(await diskRead(page, 'Night Shift', 'characters.json')).toContain('"id": "sam"');
+  expect(await diskRead(page, 'Night Shift', 'intro.json')).toBe(
+    '{\n  "screens": [\n    { "id": "s1", "text": "Write the first intro line here." }\n  ]\n}\n',
+  );
+  await expect(page.locator('[data-testid="problem"][data-rule="INTRO005"]')).toHaveCount(1);
   await page
     .getByRole('button', { name: 'Back to the start screen' })
     .or(page.getByTitle('Back to the start screen'))
@@ -227,21 +231,31 @@ test('folder adapter reads, writes and stats real files (origin private file sys
     const read = await readStory(folder);
     const t = await folder.write('characters', '[]\n');
     const back = await folder.readFile('characters');
+    await folder.write('intro', '{"screens":[]}\n');
     return {
       files: folder.files,
       ink: read.sources.ink,
       missing: read.meta.characters,
+      intro: read.sources.intro,
+      introBack: (await folder.readFile('intro'))?.text,
       stat: (await folder.stat('characters')) === t,
       back: back?.text,
       names: (await fs.listFileNames(folder.handle)).sort(),
     };
   });
   expect(result).toEqual({
-    files: { ink: 'Chapter.ink', characters: 'characters.json', endings: 'endings.json' },
+    files: {
+      ink: 'Chapter.ink',
+      characters: 'characters.json',
+      endings: 'endings.json',
+      intro: 'intro.json',
+    },
     ink: '=== a ===\n',
     missing: null,
+    intro: null,
+    introBack: '{"screens":[]}\n',
     stat: true,
     back: '[]\n',
-    names: ['Chapter.ink', 'characters.json'],
+    names: ['Chapter.ink', 'characters.json', 'intro.json'],
   });
 });

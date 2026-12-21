@@ -16,8 +16,9 @@ This document defines two things:
 | `story.ink` | Ink source | The engine compiles it with inkjs at build time |
 | `characters.json` | `[{ "id": string, "name": string, "avatarColor": "#RRGGBB", "startsUnlocked": boolean }]` | `id` is `[a-z0-9_]+` and unique. Array order = lane order |
 | `endings.json` | `{ "<ending_id>": { "title": string, "body": string } }` | `body` may contain `\n\n` paragraphs |
+| `intro.json` | `{ "screens": [{ "id": string, "text": string }] }` | **Required by the game**, which validates it at startup and won't start if it fails: at least one screen, no empty text, unique non-empty ids. The game strips any other fields. `text` is shown as one paragraph (no line breaks). Ids (`s1`, `s2`, …) are never shown. The editor's rules mirror the game's `src/engine/schemas/intro.ts` |
 
-Other files in the story folder (for example `intro.json`) are ignored and never modified.
+Other files in the story folder are ignored and never modified.
 
 ## 2. Tags
 
@@ -47,7 +48,7 @@ Give me a few minutes. # from:anna # busy:anna:searching-aisles:5m
 | `free` | `contactId` | any | Available again |
 | `kill` | `contactId` | any | Dead (terminal) |
 | `ending` | `endingId` | any | Shows a fullscreen ending. Must be a key in `endings.json` |
-| `intro` / `intro_end` | — | any | Optional intro boundaries |
+| `intro` / `intro_end` | — | any | Reserved for a future branching intro in Ink; ignored by the engine and by this editor's intro feature |
 | `checkpoint` | `id`, `label?` | any | Debug save-state snapshot. `label` may contain colons (rest of the tag) |
 | `anchor` | `id`, `label?` | any | Debug jump point. Same as above |
 

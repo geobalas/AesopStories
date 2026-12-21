@@ -3,7 +3,7 @@
  * can't be automated reliably (CLAUDE.md §8).
  */
 import type { FileKey } from '../edits/patch';
-import { CHARACTERS_FILE, ENDINGS_FILE, STORY_FILE } from '../format/contract';
+import { CHARACTERS_FILE, ENDINGS_FILE, INTRO_FILE, STORY_FILE } from '../format/contract';
 import { PermissionError, type FileState, type StoryFolder } from './adapter';
 
 /* Minimal typings for the parts of the API we use (not in lib.dom for all TS versions). */
@@ -82,6 +82,7 @@ export class FsFolder implements StoryFolder {
       ink: inkFileName(names),
       characters: CHARACTERS_FILE,
       endings: ENDINGS_FILE,
+      intro: INTRO_FILE,
     });
   }
 

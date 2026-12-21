@@ -36,6 +36,7 @@ export const memoryReady: Promise<void> = (async () => {
         'story.ink': s.ink,
         'characters.json': s.characters || undefined,
         'endings.json': s.endings || undefined,
+        'intro.json': s.intro ?? undefined,
       },
       1,
     ); // old files, as on a real disk: browser versions from earlier sessions are newer

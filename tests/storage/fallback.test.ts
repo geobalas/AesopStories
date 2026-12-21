@@ -2,19 +2,20 @@ import { describe, expect, it } from 'vitest';
 import { pickSources } from '../../src/storage/fallback';
 
 describe('pickSources', () => {
-  it('picks the three files by name', () => {
+  it('picks the four files by name, intro.json included', () => {
     const r = pickSources([
       { name: 'endings.json', text: '{}' },
       { name: 'story.ink', text: 'ink' },
       { name: 'characters.json', text: '[]' },
-      { name: 'intro.json', text: 'x' },
+      { name: 'intro.json', text: 'x', lastModified: 3 },
+      { name: 'notes.txt', text: 'ignored' },
     ]);
     expect(r).toEqual({
       ok: true,
       storyFile: 'story.ink',
       missing: [],
-      lastModified: {},
-      sources: { ink: 'ink', characters: '[]', endings: '{}' },
+      lastModified: { intro: 3 },
+      sources: { ink: 'ink', characters: '[]', endings: '{}', intro: 'x' },
     });
   });
 
@@ -26,6 +27,8 @@ describe('pickSources', () => {
       missing: ['characters.json', 'endings.json'],
     });
     expect(r.ok && r.sources.characters).toBe('');
+    // A missing intro.json isn't created or listed here; validation reports it (INTRO003).
+    expect(r.ok && r.sources.intro).toBeNull();
   });
 
   it('keeps modification times', () => {

@@ -8,6 +8,7 @@ const BROKEN: Sources = {
   ink: read('story.ink'),
   characters: read('characters.json'),
   endings: read('endings.json'),
+  intro: null,
 };
 
 function applyFix(sources: Sources, rule: string): Sources {

@@ -22,5 +22,6 @@ export async function loadFixture(name: string): Promise<Sources | undefined> {
     ink,
     characters: (await read(`/fixtures/${name}/characters.json`)) ?? '',
     endings: (await read(`/fixtures/${name}/endings.json`)) ?? '',
+    intro: (await read(`/fixtures/${name}/intro.json`)) ?? null,
   };
 }

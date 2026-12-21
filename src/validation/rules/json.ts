@@ -1,4 +1,4 @@
-/** JSON001: characters.json / endings.json can't be read or don't match the schema. */
+/** JSON001: characters.json / endings.json / intro.json can't be read or don't match the schema. */
 import type { FileKey } from '../../edits/patch';
 import type { Ctx } from '../context';
 
@@ -15,15 +15,18 @@ export function jsonRules(ctx: Ctx): void {
   const files: Array<[FileKey, string, { ok: boolean; error?: string }, string]> = [
     ['characters', 'characters.json', ctx.input.characters, ctx.input.charactersText],
     ['endings', 'endings.json', ctx.input.endings, ctx.input.endingsText],
+    ['intro', 'intro.json', ctx.input.intro, ctx.input.introText ?? ''],
   ];
   for (const [file, name, parsed, text] of files) {
     if (parsed.ok) continue;
     const error = parsed.error ?? 'invalid';
-    ctx.add(
-      'JSON001',
-      'error',
-      `${name} can't be used: ${error}. Fix it in a text editor; the story itself still works.`,
-      { file, line: jsonErrorLine(error, text) },
-    );
+    const effect =
+      file === 'intro'
+        ? "The game won't start with it. Fix it in a text editor; everything else still works."
+        : 'Fix it in a text editor; the story itself still works.';
+    ctx.add('JSON001', 'error', `${name} can't be used: ${error}. ${effect}`, {
+      file,
+      line: jsonErrorLine(error, text),
+    });
   }
 }

@@ -1,14 +1,24 @@
 /**
  * Text patches: the only way the editor changes sources (CLAUDE.md §6.6).
+ * Patches never delete a file: an intro.json that doesn't exist (`null`) is
+ * created by the first patch to it.
  */
 
-export type FileKey = 'ink' | 'characters' | 'endings';
+export type FileKey = 'ink' | 'characters' | 'endings' | 'intro';
 
 export interface Sources {
   ink: string;
   characters: string;
   endings: string;
+  /** intro.json; `null` when the file doesn't exist (the game needs it: INTRO003). */
+  intro: string | null;
 }
+
+/** Every source file, in a fixed order. */
+export const SOURCE_FILES: readonly FileKey[] = ['ink', 'characters', 'endings', 'intro'];
+
+/** A file's text; a missing intro.json reads as ''. */
+export const textOf = (sources: Sources, file: FileKey): string => sources[file] ?? '';
 
 /** Replace `[start, end)` of `file` with `text`. Offsets are UTF-16 code units. */
 export interface TextPatch {
@@ -37,7 +47,7 @@ export function findPatchConflict(
   patches: readonly TextPatch[],
 ): string | undefined {
   for (const p of patches) {
-    const len = sources[p.file].length;
+    const len = textOf(sources, p.file).length;
     if (
       !(Number.isInteger(p.start) && Number.isInteger(p.end)) ||
       p.start < 0 ||
@@ -77,9 +87,10 @@ export function applyPatches(sources: Sources, patches: readonly TextPatch[]): S
   const conflict = findPatchConflict(sources, patches);
   if (conflict) throw new PatchConflictError(conflict);
   const result: Sources = { ...sources };
-  for (const file of ['ink', 'characters', 'endings'] as const) {
+  for (const file of SOURCE_FILES) {
     const mine = patches.filter((p) => p.file === file);
-    if (mine.length > 0) result[file] = applyToText(sources[file], mine);
+    // A patch to a missing intro.json creates it.
+    if (mine.length > 0) result[file] = applyToText(textOf(sources, file), mine);
   }
   return result;
 }

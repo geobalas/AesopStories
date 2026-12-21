@@ -275,6 +275,7 @@ describe('quick fixes in fixtures/broken', () => {
     ink: readFileSync(dir + 'story.ink', 'utf8'),
     characters: readFileSync(dir + 'characters.json', 'utf8'),
     endings: readFileSync(dir + 'endings.json', 'utf8'),
+    intro: null,
   };
   const fixFor = (s: Sources, rule: string) =>
     derive(s).problems.find((p) => p.rule === rule && p.quickFixes?.length)?.quickFixes?.[0];

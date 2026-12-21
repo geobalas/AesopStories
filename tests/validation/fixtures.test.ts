@@ -38,6 +38,7 @@ describe('fixtures', () => {
         'CON003',
         'LAY001',
         'JSON001',
+        'INTRO003',
       ].sort(),
     );
   });

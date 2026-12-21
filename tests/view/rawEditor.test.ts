@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { editorLine, previewSceneEdit } from '../../src/view/rawEditor';
 
 const ink = '-> a\n=== a ===\nHi. # from:sam\n-> b\n\n=== b ===\n-> END\n';
-const sources = { ink, characters: '', endings: '' };
+const sources = { ink, characters: '', endings: '', intro: null };
 
 describe('previewSceneEdit', () => {
   it('replaces only the scene and reports where it starts', () => {

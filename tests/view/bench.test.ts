@@ -10,7 +10,7 @@ const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.len
 
 /** Stage 12 performance pass (CLAUDE.md §6.1, PLAN stage 12) on a 3,000-line story. */
 describe('performance, 3,000 lines', () => {
-  const sources = { ink: generateStory(3000), characters: CHARACTERS, endings: '{}' };
+  const sources = { ink: generateStory(3000), characters: CHARACTERS, endings: '{}', intro: null };
 
   it('parse + analyse + validate + cards (everything after an edit) in under 50 ms', () => {
     for (let i = 0; i < 3; i++) derive(sources);

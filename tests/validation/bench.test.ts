@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { analyse } from '../../src/semantics';
 import { parse } from '../../src/syntax';
-import { parseCharacters, parseEndings } from '../../src/format/files';
+import { parseCharacters, parseEndings, parseIntro } from '../../src/format/files';
 import { validate, type ValidationInput } from '../../src/validation';
 import { generateStory } from '../helpers/generate';
 
@@ -20,6 +20,8 @@ describe('validation performance', () => {
       charactersText: characters,
       endings: parseEndings('{}'),
       endingsText: '{}',
+      intro: parseIntro(null),
+      introText: null,
     };
     for (let i = 0; i < 3; i++) validate(input);
     const times: number[] = [];

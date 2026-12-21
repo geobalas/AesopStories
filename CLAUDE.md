@@ -15,7 +15,7 @@ Story Graph is a **browser app for writing branching chat stories** for a messen
 
 **The user is a writer, not a programmer.** She builds the story visually: scenes are cards on a canvas, messages are chat bubbles, replies are arrows to other scenes. She never has to read or type Ink syntax, though she can if she wants to.
 
-**The output is a normal `.ink` file** (plus `characters.json` and `endings.json`), which the developer drops straight into the game. There is no separate export step: the files the app saves *are* the deliverable.
+**The output is a normal `.ink` file** (plus `characters.json`, `endings.json` and `intro.json`), which the developer drops straight into the game. There is no separate export step: the files the app saves *are* the deliverable.
 
 The tool is **generic to the file format, not to any one story.** Nothing in the code may refer to specific characters, knots, variables or endings from the fixtures.
 
@@ -24,7 +24,7 @@ The tool is **generic to the file format, not to any one story.** Nothing in the
 ## 2. Golden rules (non-negotiable)
 
 1. **Lossless round-trip.** Opening a story and saving it without changes must produce byte-identical files. Editing one thing must change only the text for that thing. Comments, blank lines, indentation, line endings (LF/CRLF), a BOM, and Ink the editor doesn't understand are all preserved exactly.
-2. **The source text is the single source of truth.** The app holds the three files as strings. Every edit is computed as a list of **text patches** against the current source, applied, then the source is re-parsed. There is no separate "model" that gets serialised back to Ink. Never regenerate a whole file from a tree.
+2. **The source text is the single source of truth.** The app holds the four files as strings (`intro.json` may be absent: `null`). Every edit is computed as a list of **text patches** against the current source, applied, then the source is re-parsed. There is no separate "model" that gets serialised back to Ink. Never regenerate a whole file from a tree.
 3. **Unknown Ink is preserved, never dropped.** Anything the parser doesn't understand becomes a `Raw` node. Raw nodes are displayed as grey code blocks and are only changed if the writer edits them in the raw Ink editor.
 4. **Saving never blocks.** A story with errors (missing targets, unknown contacts, compile errors) still saves. Problems are shown in the Problems panel, never in a modal that stops work.
 5. **Never lose work.** Auto-save to the folder, plus a version history in the browser (IndexedDB) that survives tab closes, crashes and failed writes.
@@ -72,7 +72,7 @@ src/
   format/            # the game contract — pure, no React
     contract.ts      # TAG_SPECS, duration grammar, root conventions
     duration.ts
-    files.ts         # zod schemas for characters.json, endings.json
+    files.ts         # zod schemas for characters.json, endings.json, intro.json (mirrors the game's)
   syntax/            # lossless parsing — pure, no React
     lexer.ts         # physical lines → LineToken
     parser.ts        # LineTokens → CST
@@ -124,7 +124,7 @@ Everything outside `ui/`, `state/`, `storage/fsAccess.ts` and the workers must b
 ### 6.1 Data flow
 
 ```
- files on disk ──StorageAdapter──▶ Sources {ink, characters, endings}   (strings)
+ files on disk ──StorageAdapter──▶ Sources {ink, characters, endings, intro}   (strings; intro may be null)
                                         │
                               parse (syntax/)          ◀───────────────┐
                                         ▼                              │
@@ -220,10 +220,10 @@ interface Tag { cstId; name: string; args: string[]; raw: string; spec?: TagSpec
 ### 6.6 Edits
 
 - Every writer action is an `EditOp` (a discriminated union). `edits/` has a pure function: `computePatches(sources, cst, story, op) → { patches: TextPatch[]; select?: Selection }`.
-- `TextPatch = { file: 'ink' | 'characters' | 'endings'; start; end; text }`. Patches for one op must not overlap. `applyPatches` applies them from the end of the file backwards.
+- `TextPatch = { file: 'ink' | 'characters' | 'endings' | 'intro'; start; end; text }`. A patch to an intro that is `null` creates the file. Patches for one op must not overlap. `applyPatches` applies them from the end of the file backwards.
 - Generated Ink follows the file's own style: detect the indent unit (default 4 spaces), the line ending, and whether tags are separated with ` # ` (default). New lines are inserted with the indentation of their siblings. Rules are in `docs/INK_FORMAT.md` §6.
 - JSON files are edited by patch too: replace only the changed object or property text, keep the file's existing indentation, and append new entries in the file's style. If a JSON file is unparseable, show a problem and refuse JSON edits (Ink editing still works).
-- **Undo/redo** keeps the full `Sources` triple per step (cap 300 steps). Typing inside one text field merges into one step. Undo history is in memory only; persistent history is the version snapshots.
+- **Undo/redo** keeps the full `Sources` (all four files) per step (cap 300 steps). Typing inside one text field merges into one step. Undo history is in memory only; persistent history is the version snapshots.
 - Operation list (each with unit tests: input Ink, op, exact expected output Ink):
   - Messages: set text, set sender, add after/before, delete, move up/down within a container, split (Enter mid-text), merge with next.
   - Tags: add, change args, remove. This covers delay, typing, logout, unlock, busy (with or without duration), free, kill, ending, intro, intro_end, checkpoint, anchor, and unknown tags edited as raw text.
@@ -236,13 +236,14 @@ interface Tag { cstId; name: string; args: string[]; raw: string; spec?: TagSpec
   - Raw: replace a knot's whole text from the raw editor.
   - Characters: add, edit name/color/startsUnlocked, reorder, delete (refused while referenced), change id (updates every tag that references it).
   - Endings: add, edit title/body, rename id (updates `# ending:` tags), delete (refused while referenced).
+  - Intro (`intro.json`, screens by position): add (at the end or at a position; id = smallest free `s<n>`; creates a missing file), set text, move (ids never change), delete (the last one leaves `"screens": []`), give a screen a new id, remove fields the game ignores.
   - Layout: move card(s), tidy up, set/clear a lane root.
 
 ### 6.7 State store (zustand)
 
 ```ts
 {
-  sources: { ink: string; characters: string; endings: string };
+  sources: { ink: string; characters: string; endings: string; intro: string | null };
   derived: { cst; story; graph; problems; view };   // recomputed on sources change
   undo: Sources[]; redo: Sources[];
   selection: Selection | null;
@@ -260,17 +261,17 @@ The only way to change `sources` is `dispatch(op)` (or `replaceSources` when loa
 
 ### 7.1 Files, saving and versions
 
-A **story** is a folder containing `story.ink`, `characters.json` and `endings.json`. Other files in the folder are never touched. (The file names come from `contract.ts`. If the folder has exactly one `.ink` file under a different name, use that.)
+A **story** is a folder containing `story.ink`, `characters.json`, `endings.json` and `intro.json`. Other files in the folder are never touched. (The file names come from `contract.ts`. If the folder has exactly one `.ink` file under a different name, use that.)
 
 - **Open folder** (Chromium): `showDirectoryPicker({ mode: 'readwrite' })`. The directory handle is stored in IndexedDB under "recent stories". On the next launch the start screen offers "Continue *folder name*", which calls `requestPermission` (one click) and reopens it.
-- **New story:** pick an empty folder, and the app writes starter files (a minimal `story.ink` with one character's start knot, a `characters.json` with one placeholder character, and an empty `{}` endings file).
-- **Missing JSON files** are created on first save, but only the missing ones.
+- **New story:** pick an empty folder, and the app writes starter files (a minimal `story.ink` with one character's start knot, a `characters.json` with one placeholder character, an empty `{}` endings file, and an `intro.json` with one starter screen, "Write the first intro line here.", which INTRO005 flags until it's changed).
+- **Missing JSON files:** a missing `characters.json` or `endings.json` is created on first save, but only the missing ones. **`intro.json` is required by the game**, but a missing one is reported (INTRO003) rather than auto-created: it stays `null` until the writer adds a screen (or uses the quick fix). The tool never deletes `intro.json`; an editor state of `null` (e.g. after undoing its creation) writes nothing.
 - **Auto-save:** 1.5 s after the last edit, and also on `visibilitychange` (hidden) and `pagehide`. It writes only the files whose content changed, using `createWritable()` (which commits atomically on `close()`). **Cmd/Ctrl+S** saves immediately.
 - **External change detection:** keep each file's `lastModified` and the content hash from the last read/write. Before writing, re-read the file metadata. If it changed on disk and the app also has unsaved edits, pause auto-save and show a non-blocking banner: *"story.ink was changed outside the editor."* with the actions **Load theirs** (current work goes to versions first), **Keep mine** (overwrite), and **Compare** (side-by-side text diff). If it changed on disk with no local edits, reload silently and show a toast. Check again on window focus.
 - **Version history (IndexedDB):** every successful auto-save also records a snapshot `{ storyKey, timestamp, sources, reason: 'autosave' | 'manual' | 'before-restore' | 'before-reload' }`. If a snapshot's sources are identical to the previous one, don't store it. Retention: everything from the last hour; then one per 10 minutes for 24 h; then one per day for 30 days; plus all manual and "before-…" snapshots. The **Versions** panel lists them with timestamp and a summary ("+3 messages, 1 scene renamed"); restoring one creates a `before-restore` snapshot first. The writer can also name a version ("Save version…").
 - **Persistent storage:** after a story is first opened, call `navigator.storage.persist()` once, so the browser is less likely to clear the version history when the disk is nearly full. If it's refused, carry on as normal; the files on disk are unaffected either way. Record the result in the Versions panel footer ("Browser history protected" / "Browser may clear old versions if space runs low").
 - **Write failure** (permission revoked, disk error): status turns to "Not saved — retrying", retry with backoff, and the work stays safe in versions. Never discard in-memory state.
-- **Fallback (Safari/Firefox or no FS Access API):** "Open files" uses a multi-file input or drag-and-drop. Auto-save goes to IndexedDB versions only, and the status reads *"Saved in this browser."* **Download** writes the three files (as separate downloads, or one `.zip` if `fflate` is approved as a dependency). A banner explains once that Chrome or Edge saves straight into the folder.
+- **Fallback (Safari/Firefox or no FS Access API):** "Open files" uses a multi-file input or drag-and-drop. Auto-save goes to IndexedDB versions only, and the status reads *"Saved in this browser."* **Download** writes the files (`intro.json` only when there is one) (as separate downloads, or one `.zip` if `fflate` is approved as a dependency). A banner explains once that Chrome or Edge saves straight into the folder.
 - **Session restore:** if the app opens and the newest snapshot for the last story is newer than the files on disk (for example, after a crash before a write), offer *"Restore unsaved work from 14:32?"*.
 - Save-status states shown in the top bar: `Saved` · `Saving…` · `Unsaved changes` · `Not saved — retrying` · `Saved in this browser` · `Paused — file changed on disk`.
 
@@ -350,7 +351,22 @@ Rules run on every change (pure, fast). The inkjs compile runs in a worker, debo
 | CON002 | warning | Untimed `# busy` for a contact with no `# free` anywhere |
 | CON003 | warning | Messages from a contact who never starts unlocked and is never unlocked |
 | LAY001 | info | Layout entry for a scene that doesn't exist |
-| JSON001 | error | `characters.json` / `endings.json` unparseable or fails the schema |
+| JSON001 | error | `characters.json` / `endings.json` / `intro.json` unparseable or fails the (structural) schema; edits to that file are refused |
+| INTRO001 | error | Intro screen id duplicated or empty (quick fix: give it a new id) |
+| INTRO002 | error | Intro screen with empty or whitespace-only text (quick fix: delete the screen) |
+| INTRO003 | error | No intro: `intro.json` missing, or `screens` empty. "The game needs at least one intro screen." (quick fix: add intro screen, creating the file if missing) |
+| INTRO004 | warning | Unknown fields in `intro.json`: "The game ignores these fields: …" (quick fix: remove them) |
+| INTRO005 | warning | Starter intro text still in place |
+
+Clicking an intro problem opens the Intro panel and focuses that screen.
+
+### 7.6 Intro
+
+- **What it is:** the game shows a fullscreen intro before the messenger UI: one line per screen, the player taps to go on (no back, no auto-advance), and after the last tap it fades out (~600 ms, `INTRO_FADE_MS` in `contract.ts`) into the chat. It lives in `intro.json` (`{ "screens": [{ "id", "text" }] }`), not in Ink.
+- **Independent of the story:** the game starts the Ink story at the same moment, under the intro overlay. The intro can't hold back or trigger anything in the story, and the editor doesn't link them.
+- **Schema:** `src/format/files.ts` has `GameIntroSchema`, which mirrors the game's `introSchema` (game repo: `src/engine/schemas/intro.ts`; keep them in sync), and a looser structural `IntroSchema` the editor edits against. Rule violations are INTRO001–005, not structural errors, so the writer can fix them in the editor. Unknown fields are kept by every op (the game strips them; INTRO004 warns).
+- **Editing:** the Intro panel in the left sidebar (docs/UI_SPEC.md §7): numbered cards (ids are never shown), inline editing (one undo step per focus; Enter commits, since the game shows a screen as one paragraph), drag or Alt+↑/↓ to reorder, "+" to add, Delete to remove.
+- **Preview:** the Play panel's "Start from: the beginning" (the default) shows the intro screens over the chat, then fades into it; "Skip intro" is remembered. Starting from a character's root or a scene never shows the intro (docs/UI_SPEC.md §9).
 
 ---
 
@@ -390,6 +406,8 @@ Defaults assumed. The developer can change these:
 - **Writer and Ink:** she doesn't need to know Ink. Forms cover the common constructs, and the raw editor is the escape hatch.
 - **Ownership:** the writer owns `story.ink` while she edits it. External edits are handled by change detection (§7.1), not merged automatically.
 - **Hosting:** a plain static website (GitHub Pages / Netlify), used in a normal browser tab. It is not a PWA: no service worker, no install, and no offline loading. Every reload gets the latest deployed version. No server and no accounts; stories never leave the writer's machine.
+
+- **`# intro` / `# intro_end`** are reserved by the game for a future branching Ink intro and currently ignored by the engine. The editor treats them as ordinary tags; the intro is `intro.json` (§7.6).
 
 Open (don't guess. Ask when the stage needs it):
 

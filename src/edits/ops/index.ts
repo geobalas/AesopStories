@@ -11,7 +11,14 @@ import {
   type NodeId,
   type SequenceType,
 } from '../../syntax';
-import { applyPatches, type FileKey, type Sources, type TextPatch } from '../patch';
+import {
+  applyPatches,
+  SOURCE_FILES,
+  textOf,
+  type FileKey,
+  type Sources,
+  type TextPatch,
+} from '../patch';
 import {
   addCharacter,
   changeCharacterId,
@@ -33,6 +40,15 @@ import {
 } from './endings';
 import { EditContext, mapOffset } from './context';
 import { setNotes } from './notes';
+import {
+  addIntroScreen,
+  deleteIntroScreen,
+  moveIntroScreen,
+  removeIntroUnknownFields,
+  renewIntroId,
+  setIntroText,
+} from './intro';
+import { detectEol } from '../format';
 import {
   removeLayoutLinesPatches,
   setPositionsPatches,
@@ -109,6 +125,7 @@ export {
   type CharacterInput,
 } from './characters';
 export { canEndAt, endingContainer, endingNamedAt, endingRefs, isEndingId } from './endings';
+export { INTRO_KEYS, INTRO_SCREEN_KEYS, introDoc, screenIds } from './intro';
 export { EditContext, mapOffset } from './context';
 export { canAddItem, canInsertAt, messageEditText, neighbourItem, plainLineText } from './messages';
 export { insertOptions, replyAnchorOf, type InsertOptions } from './insertOptions';
@@ -230,7 +247,20 @@ export type EditOp =
   /** Sets (or with no knot, clears) the explicit start scene of a character. */
   | { type: 'setRoot'; contact: string; knot?: string }
   /** Story notes at the top of story.ink; empty text removes the block. */
-  | { type: 'setNotes'; text: string };
+  | { type: 'setNotes'; text: string }
+  /**
+   * Intro screens (intro.json), by position. A new screen goes before `at`, or
+   * at the end; a missing file is created.
+   */
+  | { type: 'addIntroScreen'; at?: number; text?: string }
+  | { type: 'setIntroText'; index: number; text: string }
+  | { type: 'moveIntroScreen'; from: number; to: number }
+  /** Deleting the last screen leaves `"screens": []` (the file stays). */
+  | { type: 'deleteIntroScreen'; index: number }
+  /** A new, unused id for a screen (INTRO001 quick fix). */
+  | { type: 'renewIntroId'; index: number }
+  /** Removes fields the game ignores (INTRO004 quick fix). */
+  | { type: 'removeIntroUnknownFields' };
 
 export interface EditResult {
   patches: TextPatch[];
@@ -459,6 +489,18 @@ export function computePatches(
       };
     case 'setNotes':
       return setNotes(ctx(), op.text);
+    case 'addIntroScreen':
+      return addIntroScreen(sources.intro, op.at, op.text ?? '', detectEol(sources.ink));
+    case 'setIntroText':
+      return setIntroText(sources.intro, op.index, op.text);
+    case 'moveIntroScreen':
+      return moveIntroScreen(sources.intro, op.from, op.to);
+    case 'deleteIntroScreen':
+      return deleteIntroScreen(sources.intro, op.index);
+    case 'renewIntroId':
+      return renewIntroId(sources.intro, op.index);
+    case 'removeIntroUnknownFields':
+      return removeIntroUnknownFields(sources.intro);
   }
 }
 
@@ -507,8 +549,10 @@ function compose(start: State, steps: Step[]): EditResult {
       if (!step.repeat) break;
     }
   }
-  const patches = (['ink', 'characters', 'endings'] as FileKey[]).flatMap((file) =>
-    diffPatch(file, start.sources[file], state.sources[file]),
+  const patches = SOURCE_FILES.flatMap((file) =>
+    start.sources[file] === state.sources[file]
+      ? []
+      : diffPatch(file, textOf(start.sources, file), textOf(state.sources, file)),
   );
   return { patches, steps: done, ...(select !== undefined ? { select } : {}) };
 }
@@ -717,6 +761,18 @@ export function describeOp(op: EditOp): string {
       return op.knot ? 'Set start scene' : 'Clear start scene';
     case 'setNotes':
       return 'Edit notes';
+    case 'addIntroScreen':
+      return 'Add intro screen';
+    case 'setIntroText':
+      return 'Edit intro screen';
+    case 'moveIntroScreen':
+      return 'Move intro screen';
+    case 'deleteIntroScreen':
+      return 'Delete intro screen';
+    case 'renewIntroId':
+      return 'Give intro screen a new id';
+    case 'removeIntroUnknownFields':
+      return 'Remove ignored intro fields';
   }
   return 'Edit';
 }

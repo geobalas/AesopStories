@@ -1,8 +1,9 @@
-/** The left sidebar (docs/UI_SPEC.md §7): notes, characters, endings and story facts. */
+/** The left sidebar (docs/UI_SPEC.md §7): notes, characters, endings, intro and story facts. */
 import { useStore } from '../../state/store';
 import { CharactersPanel } from './CharactersPanel';
 import { EndingsPanel } from './EndingsPanel';
 import { FactsPanel } from './FactsPanel';
+import { IntroPanel } from './IntroPanel';
 import { NotesPanel } from './NotesPanel';
 
 export function Sidebar() {
@@ -14,7 +15,7 @@ export function Sidebar() {
         <button
           type="button"
           className="btn ghost small"
-          title="Show notes, characters, endings and story facts"
+          title="Show notes, characters, endings, intro and story facts"
           onClick={() => setPanels({ sidebarOpen: true })}
         >
           ›
@@ -39,6 +40,7 @@ export function Sidebar() {
         <NotesPanel />
         <CharactersPanel />
         <EndingsPanel />
+        <IntroPanel />
         <FactsPanel />
       </div>
     </aside>

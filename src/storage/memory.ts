@@ -4,7 +4,7 @@
  * writes fail.
  */
 import type { FileKey } from '../edits/patch';
-import { CHARACTERS_FILE, ENDINGS_FILE, STORY_FILE } from '../format/contract';
+import { CHARACTERS_FILE, ENDINGS_FILE, INTRO_FILE, STORY_FILE } from '../format/contract';
 import { PermissionError, type FileState, type StoryFolder } from './adapter';
 
 export class MemoryDisk {
@@ -72,7 +72,7 @@ export class MemoryFolder implements StoryFolder {
     const names = [...disk.ensure(name).keys()];
     const inks = names.filter((n) => n.toLowerCase().endsWith('.ink'));
     const ink = names.includes(STORY_FILE) || inks.length !== 1 ? STORY_FILE : inks[0]!;
-    this.files = { ink, characters: CHARACTERS_FILE, endings: ENDINGS_FILE };
+    this.files = { ink, characters: CHARACTERS_FILE, endings: ENDINGS_FILE, intro: INTRO_FILE };
   }
 
   async readFile(file: FileKey): Promise<FileState | null> {

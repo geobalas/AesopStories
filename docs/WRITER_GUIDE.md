@@ -12,7 +12,7 @@ Open the app at **https://geobalas.github.io/AesopStories/** in **Chrome** or **
 
 ![The start page](guide/start.png)
 
-- **New story…** asks for the story's title and the first character's name, then for an **empty folder** to keep it in. The app fills the folder with the three story files.
+- **New story…** asks for the story's title and the first character's name, then for an **empty folder** to keep it in. The app fills the folder with the four story files, including a first intro screen for you to rewrite.
 - **Open story folder…** opens a story you or the developer already have. Pick the folder that holds `story.ink`.
 - Next time, the start page offers **Continue "your story"**. Your other stories are listed below it, with **Show all**, **Rename** and **Forget**. Forget only takes a story off the list; it doesn't delete anything.
 
@@ -84,19 +84,33 @@ Busy, free, unlock and death always happen **after the message they're attached 
 - Add an ending under **Endings**: a title and the text the player sees when the story ends that way.
 - To end the story, use **+ → Ending…** at the end of a scene or reply, or choose **Ends: …** under **Goes to** on a reply.
 
-## 9. Playing the story
+## 9. Writing the intro
+
+![The intro in the sidebar, and playing it](guide/intro.png)
+
+Before the chat opens, the game shows a few lines of text, one full screen at a time. The player taps to go to the next one. That's the **intro**, and you write it under **Intro** in the sidebar.
+
+- **The game needs at least one intro screen.** Without one it won't start, so Problems will remind you until there is one.
+- Click a screen to change its text. Press Enter (or click somewhere else) when you're done. Each screen is one paragraph, so there are no line breaks.
+- **+ Add screen** adds one at the end; the small **+** between two screens adds one there. Drag a screen to move it, or click it and press Alt+↑ / Alt+↓. The **⋯** menu can also move or delete it.
+- **▶ Preview** plays the intro the way the player sees it.
+- The intro is separate from the conversations: it can't wait for, or change, anything in the story. In the game, the first messages already start arriving while the player is reading the intro.
+- A new story starts with one screen that says "Write the first intro line here." Replace it with your own first line.
+
+## 10. Playing the story
 
 ![The story as the player sees it](guide/play.png)
 
 **▶ Play** (or the **P** key) opens the story as a chat, the way the player will read it.
 
-- **Start from** picks where to begin: a character's start, the selected scene, or any scene.
+- **Start from** picks where to begin: **the beginning** (the intro first, then the first conversation), a character's start, the selected scene, or any scene. Tick **Skip intro** if you only want the chat; the app remembers it.
+- In the intro, click the text (or press Space or →) to go on. The **←** button and the "2 / 4" count are only in the editor; the player can't go back.
 - **Story facts at the start** lets you try "what if she already has the keys?" without changing anything.
 - **Instant** shows everything at once; **×60** and **Real time** play the waits (with a **Skip** button).
 - Tap the replies to play on. Hover a bubble and click **↗** to jump to its scene. The scene being played glows green on the canvas.
 - Playing never changes your story.
 
-## 10. Saving and versions
+## 11. Saving and versions
 
 - **Your work saves itself** a moment after each change. The top bar says **Saved**, or what's happening. Cmd+S saves at once.
 - **Versions** keeps earlier copies in your browser, even if the tab closes or the computer crashes. **Restore** brings one back (your current text is kept as a version first), and **Compare** shows what changed. **Save version…** gives the current one a name, like "Sent to the developer".
@@ -105,23 +119,24 @@ Busy, free, unlock and death always happen **after the message they're attached 
 
 - If a story file changes outside the app (say the developer edits it), a banner asks whether to load their version or keep yours. Nothing is lost either way: your copy goes into Versions.
 
-## 11. Handing the story over
+## 12. Handing the story over
 
-There's nothing to export. The three files in your story folder **are** the story:
+There's nothing to export. The four files in your story folder **are** the story:
 
 - `story.ink`: the scenes, messages and replies;
 - `characters.json`: the characters;
-- `endings.json`: the endings.
+- `endings.json`: the endings;
+- `intro.json`: the intro screens.
 
-Send the developer those three files (or the whole folder). The app adds a short block of comments at the end of `story.ink` to remember where your cards are; the game ignores it.
+Send the developer those four files (or the whole folder). The app adds a short block of comments at the end of `story.ink` to remember where your cards are; the game ignores it.
 
 ## Other browsers
 
 In Firefox or Safari, the app can't save into a folder:
 
-- Use **Open files…** and pick the three files.
+- Use **Open files…** and pick the four files.
 - Your work is saved **in the browser** ("Saved in this browser"), in Versions.
-- Use **Download** at the top to get the three files when you want to send them.
+- Use **Download** at the top to get the files when you want to send them.
 - If you open the same files again, the app asks whether to continue the copy you already have or start a new one.
 
 ## Keyboard shortcuts

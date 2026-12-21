@@ -1,9 +1,7 @@
 import { useMemo } from 'react';
-import type { FileKey } from '../../edits/patch';
+import { SOURCE_FILES, textOf } from '../../edits/patch';
 import { useStore } from '../../state/store';
 import { sideBySide } from '../../storage/diff';
-
-const FILES: FileKey[] = ['ink', 'characters', 'endings'];
 
 export function CompareDialog() {
   const compare = useStore((s) => s.compare);
@@ -12,9 +10,9 @@ export function CompareDialog() {
   const files = useMemo(
     () =>
       compare
-        ? FILES.filter((f) => compare.left[f] !== compare.right[f]).map((f) => ({
+        ? SOURCE_FILES.filter((f) => compare.left[f] !== compare.right[f]).map((f) => ({
             f,
-            rows: sideBySide(compare.left[f], compare.right[f]),
+            rows: sideBySide(textOf(compare.left, f), textOf(compare.right, f)),
           }))
         : [],
     [compare],

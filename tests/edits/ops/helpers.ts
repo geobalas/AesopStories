@@ -75,7 +75,7 @@ export interface RunResult {
 }
 
 export function run(ink: string, make: (f: Finder) => EditOp): RunResult {
-  const sources: Sources = { ink, characters: '', endings: '' };
+  const sources: Sources = { ink, characters: '', endings: '', intro: null };
   const f = finder(ink);
   const { story } = analyse(f.cst, ink);
   const r = computePatches(sources, f.cst, story, make(f));

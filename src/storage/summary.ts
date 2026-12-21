@@ -3,6 +3,7 @@
  * ("+3 messages, 1 scene renamed"), shown in the Versions panel.
  */
 import type { Sources } from '../edits/patch';
+import { parseIntro } from '../format/files';
 import { analyse, forEachItem, knotItems } from '../semantics';
 import { parse, spanText } from '../syntax';
 
@@ -69,5 +70,32 @@ export function summarizeChange(prev: Sources | undefined, next: Sources): strin
   }
   if (prev.characters !== next.characters) parts.push('characters edited');
   if (prev.endings !== next.endings) parts.push('endings edited');
+  const intro = introChange(prev.intro ?? null, next.intro ?? null);
+  if (intro) parts.push(intro);
   return parts.length ? parts.join(', ') : 'No changes';
+}
+
+/** "intro: 1 screen edited", "intro added", … (screens matched by id). */
+function introChange(prev: string | null, next: string | null): string | undefined {
+  if (prev === next) return undefined;
+  if (prev === null) return 'intro added';
+  if (next === null) return 'intro removed';
+  const a = parseIntro(prev);
+  const b = parseIntro(next);
+  if (!a.ok || !b.ok) return 'intro edited';
+  const before = new Map<string, string>();
+  for (const s of a.value.screens) if (!before.has(s.id)) before.set(s.id, s.text);
+  const after = new Map<string, string>();
+  for (const s of b.value.screens) if (!after.has(s.id)) after.set(s.id, s.text);
+  const added = [...after.keys()].filter((id) => !before.has(id)).length;
+  const deleted = [...before.keys()].filter((id) => !after.has(id)).length;
+  const edited = [...after].filter(([id, t]) => before.has(id) && before.get(id) !== t).length;
+  const order = (m: Map<string, string>, other: Map<string, string>) =>
+    [...m.keys()].filter((id) => other.has(id)).join('\u0000');
+  const parts: string[] = [];
+  if (added) parts.push(`${plural(added, 'screen')} added`);
+  if (deleted) parts.push(`${plural(deleted, 'screen')} deleted`);
+  if (edited) parts.push(`${plural(edited, 'screen')} edited`);
+  if (order(before, after) !== order(after, before)) parts.push('screens reordered');
+  return parts.length ? `intro: ${parts.join(', ')}` : 'intro edited';
 }

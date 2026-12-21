@@ -152,6 +152,7 @@ export class Session {
     const present: Partial<Sources> = { ink: picked.sources.ink };
     if (!picked.missing.includes('characters.json')) present.characters = picked.sources.characters;
     if (!picked.missing.includes('endings.json')) present.endings = picked.sources.endings;
+    if (picked.sources.intro !== null) present.intro = picked.sources.intro;
     const names = (await this.env.recents.list()).map((r) => r.name);
     const name = uniqueName(names, picked.storyFile.replace(/\.ink$/i, ''));
     await this.openFolder(
@@ -188,6 +189,7 @@ export class Session {
         ink: t,
         characters: t,
         endings: t,
+        intro: t,
       }),
     );
     return { ok: true };
@@ -216,7 +218,10 @@ export class Session {
       }
       const key = uuid();
       const folder = await FsFolder.open(handle, key);
-      for (const f of ['ink', 'characters', 'endings'] as const) await folder.write(f, files[f]);
+      for (const f of ['ink', 'characters', 'endings', 'intro'] as const) {
+        const text = files[f];
+        if (text !== null) await folder.write(f, text);
+      }
       await this.openFolder(folder, { handle });
       return { ok: true };
     }
@@ -226,6 +231,7 @@ export class Session {
         'story.ink': files.ink,
         'characters.json': files.characters,
         'endings.json': files.endings,
+        'intro.json': files.intro ?? undefined,
       });
       await this.openFolder(this.env.disk.open(name));
       return { ok: true };
@@ -293,7 +299,7 @@ export class Session {
     const snap = await this.env.history.get(id);
     if (!snap || !this.controller) return;
     await this.controller.snapshot('before-restore');
-    useStore.getState().replaceSources(snap.sources, 'Restore version');
+    useStore.getState().replaceSources(restoredSources(snap.sources), 'Restore version');
   }
 
   async acceptRestoreOffer(): Promise<void> {
@@ -301,7 +307,7 @@ export class Session {
     if (!offer || !this.controller) return;
     useStore.getState().set({ restoreOffer: undefined });
     await this.controller.snapshot('before-restore');
-    useStore.getState().replaceSources(offer.sources, 'Restore unsaved work');
+    useStore.getState().replaceSources(restoredSources(offer.sources), 'Restore unsaved work');
   }
 
   // ── internals ──────────────────────────────────────────────
@@ -338,6 +344,16 @@ export class Session {
       // Not supported: carry on.
     }
   }
+}
+
+/**
+ * A version's sources as restored. A version without intro.json (recorded
+ * before the intro existed) keeps the current intro: restoring never removes
+ * the file (CLAUDE.md §7.1).
+ */
+export function restoredSources(snapshot: Sources): Sources {
+  const current = useStore.getState().sources;
+  return snapshot.intro === null && current ? { ...snapshot, intro: current.intro } : snapshot;
 }
 
 /** Whether the browser has promised not to clear our storage. */

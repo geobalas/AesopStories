@@ -38,7 +38,7 @@ const STYLES: Record<string, string> = {
 };
 
 function run(endings: string, op: EditOp, ink = INK): Sources & { changed: boolean } {
-  const sources: Sources = { ink, characters: '[]', endings };
+  const sources: Sources = { ink, characters: '[]', endings, intro: null };
   const { cst } = parse(ink);
   const { story } = analyse(cst, ink);
   const r = computePatches(sources, cst, story, op);

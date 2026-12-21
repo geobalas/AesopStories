@@ -1,6 +1,7 @@
 /**
- * Version history (CLAUDE.md §7.1): snapshots of the three sources in a
- * key-value store (IndexedDB in the browser, memory in tests).
+ * Version history (CLAUDE.md §7.1): snapshots of the sources in a key-value
+ * store (IndexedDB in the browser, memory in tests). Snapshots recorded before
+ * intro.json was a story file have no `intro`; they read as `intro: null`.
  *
  * Layout in the store: `index:<storyKey>` → SnapshotMeta[] (oldest first),
  * `snap:<id>` → Sources.
@@ -47,6 +48,11 @@ export function memoryKv(): KeyValueStore & { data: Map<string, unknown> } {
     },
   };
 }
+
+/** Sources as stored; older snapshots have no intro. */
+type StoredSources = Omit<Sources, 'intro'> & { intro?: string | null };
+
+const normalize = (s: StoredSources): Sources => ({ ...s, intro: s.intro ?? null });
 
 export const MINUTE = 60_000;
 export const HOUR = 60 * MINUTE;
@@ -102,8 +108,9 @@ export class History {
   }
 
   async get(id: string): Promise<Snapshot | undefined> {
-    const sources = await this.kv.get<Sources>(`snap:${id}`);
-    if (!sources) return undefined;
+    const stored = await this.kv.get<StoredSources>(`snap:${id}`);
+    if (!stored) return undefined;
+    const sources = normalize(stored);
     const storyKey = id.slice(0, id.lastIndexOf('@'));
     const meta = (await this.index(storyKey)).find((m) => m.id === id);
     return meta ? { ...meta, sources } : undefined;
@@ -131,7 +138,8 @@ export class History {
       const hash = hashSources(sources);
       const prev = index.at(-1);
       if (reason === 'autosave' && prev?.hash === hash) return undefined;
-      const prevSources = prev ? await this.kv.get<Sources>(`snap:${prev.id}`) : baseline;
+      const stored = prev ? await this.kv.get<StoredSources>(`snap:${prev.id}`) : undefined;
+      const prevSources = stored ? normalize(stored) : prev ? undefined : baseline;
       const timestamp = Math.max(this.now(), (prev?.timestamp ?? 0) + 1);
       const meta: SnapshotMeta = {
         id: `${storyKey}@${timestamp.toString(36)}.${(this.seq++).toString(36)}`,

@@ -13,7 +13,7 @@ import { LAYOUT_HEADER, parse } from '../../../src/syntax';
 const H = LAYOUT_HEADER;
 
 function run(ink: string, op: EditOp): string {
-  const sources: Sources = { ink, characters: '', endings: '' };
+  const sources: Sources = { ink, characters: '', endings: '', intro: null };
   const { cst } = parse(ink);
   const { story } = analyse(cst, ink);
   return applyPatches(sources, computePatches(sources, cst, story, op).patches).ink;

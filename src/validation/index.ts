@@ -8,6 +8,7 @@ import { choiceRules } from './rules/choices';
 import { compilerRules } from './rules/compiler';
 import { continuityRules } from './rules/continuity';
 import { flowRules } from './rules/flow';
+import { introRules } from './rules/intro';
 import { jsonRules } from './rules/json';
 import { layoutRules } from './rules/layout';
 import { stateRules } from './rules/state';
@@ -19,7 +20,7 @@ export * from './types';
 export type { ValidationInput } from './context';
 
 export function sortProblems(problems: Problem[]): Problem[] {
-  const fileOrder = { ink: 0, characters: 1, endings: 2 };
+  const fileOrder = { ink: 0, characters: 1, endings: 2, intro: 3 };
   return problems.sort(
     (a, b) =>
       SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity] ||
@@ -34,6 +35,7 @@ export function validate(input: ValidationInput): Problem[] {
   const ctx = new Ctx(input);
   syntaxRules(ctx);
   jsonRules(ctx);
+  introRules(ctx);
   tagRules(ctx);
   flowRules(ctx);
   choiceRules(ctx);

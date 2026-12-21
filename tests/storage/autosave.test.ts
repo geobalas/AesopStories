@@ -9,7 +9,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-const edit = (ink: string) => ({ ink, characters: CHARS, endings: ENDS });
+const edit = (ink: string) => ({ ink, characters: CHARS, endings: ENDS, intro: null });
 
 describe('auto-save', () => {
   it('opening without edits writes nothing', async () => {
@@ -59,11 +59,16 @@ describe('auto-save', () => {
 
   it('creates missing JSON files on the first save, and only those', async () => {
     const t = await setup({ 'story.ink': INK, 'endings.json': '{ }' });
-    expect(withDefaults(t.initial)).toEqual({ ink: INK, characters: '[]\n', endings: '{ }' });
+    expect(withDefaults(t.initial)).toEqual({
+      ink: INK,
+      characters: '[]\n',
+      endings: '{ }',
+      intro: null,
+    });
     t.ctl.update(withDefaults(t.initial));
     await vi.advanceTimersByTimeAsync(5000);
     expect(t.disk.writes).toEqual([]);
-    t.ctl.update({ ink: INK + 'y\n', characters: '[]\n', endings: '{ }' });
+    t.ctl.update({ ink: INK + 'y\n', characters: '[]\n', endings: '{ }', intro: null });
     await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY);
     expect(t.disk.writes.map((w) => [w.file, w.text])).toEqual([
       ['story.ink', INK + 'y\n'],
@@ -143,7 +148,7 @@ describe('external changes', () => {
     t.disk.writeExternal('s', 'characters.json', '[]');
     const change = await t.ctl.checkExternal();
     expect(change?.files).toEqual(['characters']);
-    expect(t.reloads).toEqual([{ ink: INK, characters: '[]', endings: ENDS }]);
+    expect(t.reloads).toEqual([{ ink: INK, characters: '[]', endings: ENDS, intro: null }]);
     expect(await t.ctl.checkExternal()).toBeUndefined();
   });
 

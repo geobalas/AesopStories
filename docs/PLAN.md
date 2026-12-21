@@ -1,8 +1,8 @@
 # Build plan
 
-There are 13 stages. Each stage ends with all tests passing, a manual checklist, and a stop for approval. Each stage has a **prompt** you can paste into Claude Code. Every prompt assumes Claude Code has already read `CLAUDE.md`.
+There are 14 stages. Each stage ends with all tests passing, a manual checklist, and a stop for approval. Each stage has a **prompt** you can paste into Claude Code. Every prompt assumes Claude Code has already read `CLAUDE.md`.
 
-The writer can start using the tool after **stage 6** (open, view, save, edit text and waits). Stages 7–10 make it a full authoring tool. Stages 11–12 add preview and polish. The tool is a plain website used in a browser tab, not an installable app (PWA).
+The writer can start using the tool after **stage 6** (open, view, save, edit text and waits). Stages 7–10 make it a full authoring tool. Stages 11–12 add preview and polish, and stage 13 adds the game's intro. The tool is a plain website used in a browser tab, not an installable app (PWA).
 
 | # | Stage | Writer can… |
 |---|---|---|
@@ -19,6 +19,7 @@ The writer can start using the tool after **stage 6** (open, view, save, edit te
 | 10 | Story notes | keep free-form story notes next to the dialogues |
 | 11 | Play preview | play-test from any scene |
 | 12 | Deploy and polish | use shortcuts and find, follow a guide |
+| 13 | Intro ✅ | write, reorder and preview the intro screens (`intro.json`) |
 
 ---
 
@@ -287,3 +288,32 @@ The writer keeps free-form notes (the story outline, character backgrounds, remi
 - [ ] The Versions drawer shows whether browser history is protected.
 - [ ] The writer guide reads well to a non-programmer.
 - [ ] A full session: write a new mini-story with two characters and two endings using only the UI; it compiles and plays in the game.
+
+---
+
+## Stage 13 — Intro ✅
+
+The game shows a fullscreen intro before the messenger: a few lines, one per tap, then a ~600 ms fade into the chat. It lives in `intro.json` (`{ "screens": [{ "id", "text" }] }`), which the game requires and validates at startup. The intro is independent of the story: the Ink story starts running underneath it at the same moment. The `# intro` / `# intro_end` tags are not used for this (CLAUDE.md §10).
+
+**Prompt**
+
+> Implement stage 13: intro.json as a fourth story file. `Sources.intro: string | null` (`null`: no file, reported as INTRO003, never auto-created). Load it in all three adapters; include it in autosave (written only when changed), external change detection, versions (with summaries like "intro: 1 screen edited"), restore, undo/redo, session restore and fallback downloads (when there is one). The tool never deletes the file. "New story" writes one starter screen (INTRO005 flags it). Pure, patch-based ops in the file's own style: add (at the end or at a position; smallest free `s<n>` id), set text, move, delete (the last one leaves `"screens": []`), new id, remove unknown fields. Validation INTRO001–005 with quick fixes, and JSON001 for an unreadable or wrongly shaped file (intro editing then refused, everything else works). An Intro panel in the left sidebar (between Endings and Story facts) with numbered cards, inline editing, drag and Alt+↑/↓ reordering, "+" between cards, delete, the empty state and Preview. Play: "Start from: the beginning" (default) shows the intro screens first, "Skip intro" (remembered), click/Space/→ advances, ← and "3 / 4" are editor extras, fade into the chat. The story summary shows the intro screen count. Fixtures: `anna/intro.json` and `two-characters/intro.json`. Stop after stage 13 and report.
+
+**Acceptance tests**
+- Schema: valid, each invalid case (no screens, empty text, duplicate ids, wrong types); unknown keys reported (INTRO004) and kept by every other op.
+- Exact output for every op against anna's intro.json and compact, 4-space and CRLF variants; ids stable on move; the smallest free id on add.
+- Adding a screen to a story without intro.json creates it (2-space, the story's line endings). Deleting every screen leaves `"screens": []` in the file's style and raises INTRO003.
+- Round trip: anna and two-characters open and save byte-identical (memory adapter). A story without intro.json stays without it and shows INTRO003.
+- "New story" writes the starter intro.json, which raises only INTRO005.
+- Storage: intro.json written only when changed; versions and restore include it; an external change raises the existing banner.
+- INTRO001–005 and their quick fixes.
+- E2E: edit screen 2, move screen 4 to the top, add a screen, undo once, check intro.json; play from the beginning through the 4 screens into the chat.
+
+**Manual checklist**
+- [ ] Open anna in Chrome from a real folder, edit screen 2, move screen 4 to the top, add a screen. `git diff` shows only those changes in intro.json, and no other file changed.
+- [ ] Open a story folder without intro.json: INTRO003 appears, the panel shows the empty state, and the quick fix creates the file with one screen.
+- [ ] Delete all screens: INTRO003 appears and the toast explains why.
+- [ ] Play from the beginning: the screens advance one tap at a time and fade into the chat. "Skip intro" works and is remembered.
+- [ ] Break intro.json by hand (invalid JSON) while the app is open. JSON001 appears, intro editing is disabled with an explanation, and everything else still works.
+- [ ] Copy the edited anna intro.json into the game's `content/` folder and start the game. The intro shows the edited screens with no startup error.
+- [ ] Restore a version from before the intro edits, and the intro reverts.

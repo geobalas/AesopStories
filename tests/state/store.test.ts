@@ -6,7 +6,7 @@ const story = {
   key: 'k',
   name: 'n',
   kind: 'memory' as const,
-  files: { ink: 'story.ink', characters: 'c', endings: 'e' },
+  files: { ink: 'story.ink', characters: 'c', endings: 'e', intro: 'i' },
   canWrite: true,
 };
 
@@ -17,7 +17,7 @@ describe('store', () => {
     expect(st().dispatch({ type: 'moveCards', moves: [] })).toBe(false);
     st().undo();
     st().redo();
-    st().loadStory({ ink: '=== a ===\n', characters: '', endings: '' }, story);
+    st().loadStory({ ink: '=== a ===\n', characters: '', endings: '', intro: null }, story);
     for (let i = 0; i <= UNDO_LIMIT + 5; i++) {
       expect(st().dispatch({ type: 'moveCards', moves: [{ knot: 'a', x: i, y: 0 }] })).toBe(true);
     }
@@ -26,8 +26,8 @@ describe('store', () => {
   });
 
   it('replaceSources is undoable; view settings, tabs and toasts', () => {
-    st().loadStory({ ink: 'a', characters: '', endings: '' }, story);
-    st().replaceSources({ ink: 'b', characters: '', endings: '' }, 'Restore version');
+    st().loadStory({ ink: 'a', characters: '', endings: '', intro: null }, story);
+    st().replaceSources({ ink: 'b', characters: '', endings: '', intro: null }, 'Restore version');
     expect(st().derived!.parse.cst).toBeDefined();
     st().undo();
     expect(st().sources!.ink).toBe('a');
@@ -47,7 +47,12 @@ describe('store', () => {
 describe('selection', () => {
   it('opens the condition tabs an item is in and asks the canvas to centre it', () => {
     st().loadStory(
-      { ink: '=== a ===\n{f:\n  Yes\n- else:\n  No\n}\n', characters: '', endings: '' },
+      {
+        ink: '=== a ===\n{f:\n  Yes\n- else:\n  No\n}\n',
+        characters: '',
+        endings: '',
+        intro: null,
+      },
       story,
     );
     const cond = st().derived!.analysis.story.knots[0]!.body[0]!;
@@ -75,7 +80,7 @@ describe('editing in the store', () => {
   };
 
   it('merges edits with the same key into one undo step', () => {
-    st().loadStory({ ink: INK, characters: '', endings: '' }, story);
+    st().loadStory({ ink: INK, characters: '', endings: '', intro: null }, story);
     st().dispatch({ type: 'setMessageText', cstId: ids()[1]!, text: 'T' }, { merge: 'f1' });
     st().dispatch({ type: 'setMessageText', cstId: ids()[1]!, text: 'Tw' }, { merge: 'f1' });
     st().dispatch({ type: 'setMessageText', cstId: ids()[1]!, text: 'Twice' }, { merge: 'f1' });
@@ -97,7 +102,7 @@ describe('editing in the store', () => {
   });
 
   it('keeps the selection on the same item when ids change, and follows the op', () => {
-    st().loadStory({ ink: INK, characters: '', endings: '' }, story);
+    st().loadStory({ ink: INK, characters: '', endings: '', intro: null }, story);
     const three = ids()[2]!;
     st().select({ knot: 'a', cstId: three });
     st().dispatch({
@@ -123,7 +128,7 @@ describe('editing in the store', () => {
   });
 
   it('keeps the edited item when inline editing, and ends editing on undo', () => {
-    st().loadStory({ ink: INK, characters: '', endings: '' }, story);
+    st().loadStory({ ink: INK, characters: '', endings: '', intro: null }, story);
     st().select({ knot: 'a', cstId: ids()[1]! });
     st().setEditing({ mode: 'text', cstId: ids()[1]! });
     st().dispatch({ type: 'setMessageText', cstId: ids()[0]!, text: 'Uno uno' });
@@ -136,7 +141,7 @@ describe('editing in the store', () => {
   });
 
   it('selecting changes the selection key; edits do not', () => {
-    st().loadStory({ ink: INK, characters: '', endings: '' }, story);
+    st().loadStory({ ink: INK, characters: '', endings: '', intro: null }, story);
     st().select({ knot: 'a', cstId: ids()[1]! });
     const k = st().selectionKey;
     st().dispatch({ type: 'setMessageText', cstId: ids()[1]!, text: 'B' });

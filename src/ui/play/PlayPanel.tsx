@@ -1,9 +1,13 @@
 /**
  * The Play panel (docs/UI_SPEC.md §9): a phone-sized chat preview that runs
  * the story with inkjs in the compiler worker. Playing never changes the
- * story: nothing here dispatches edits.
+ * story: nothing here dispatches edits. Played from the beginning, it first
+ * shows the intro screens over the chat, as the game does (the story runs
+ * underneath from the start).
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { INTRO_FADE_MS } from '../../format/contract';
+import type { IntroScreen } from '../../format/files';
 import type { CompilerMessage } from '../../compiler/compile';
 import { PlayClient } from '../../compiler/playClient';
 import { factValue, type FactValue, type PlayChoice, type PlayStep } from '../../play/engine';
@@ -27,6 +31,27 @@ interface Run {
 
 const EMPTY: Run = { events: [], choices: [], ended: false, compileErrors: [], startContact: '' };
 
+/** "Start from: the beginning" (no Ink name can contain a colon). */
+const BEGINNING = ':beginning';
+const SKIP_INTRO_KEY = 'story-graph:play-skip-intro';
+const NO_SCREENS: IntroScreen[] = [];
+
+function loadSkipIntro(): boolean {
+  try {
+    return globalThis.localStorage?.getItem(SKIP_INTRO_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function saveSkipIntro(skip: boolean) {
+  try {
+    globalThis.localStorage?.setItem(SKIP_INTRO_KEY, skip ? '1' : '0');
+  } catch {
+    // Storage disabled: the choice just isn't remembered.
+  }
+}
+
 function stepEvents(step: PlayStep, ctx: Parameters<typeof lineEvents>[1]): ChatEvent[] {
   return [
     ...step.lines.flatMap((l) => lineEvents(l, ctx)),
@@ -49,6 +74,8 @@ export function PlayPanel() {
   const colors = useMemo(() => new Map(characters.map((c) => [c.id, c.avatarColor])), [characters]);
   const endings = derived?.endings.ok ? derived.endings.value : undefined;
   const facts = useMemo(() => (story?.vars ?? []).filter((v) => !v.isConst), [story?.vars]);
+  const introParse = derived?.intro;
+  const screens = introParse?.ok ? introParse.value.screens : NO_SCREENS;
 
   // Default start: the start scene of the first character who starts unlocked.
   const defaultStart = useMemo(() => {
@@ -61,7 +88,11 @@ export function PlayPanel() {
     );
   }, [characters, roots, story?.knots]);
   const [start, setStart] = useState<string | null>(null);
-  const startKnot = start ?? defaultStart;
+  const startValue = start ?? BEGINNING;
+  const startKnot = startValue === BEGINNING ? defaultStart : startValue;
+  const [skipIntro, setSkipIntro] = useState(loadSkipIntro);
+  /** The intro view: which screen is showing, and whether it's fading into the chat. */
+  const [intro, setIntro] = useState<{ index: number; fading: boolean } | null>(null);
   const [factInputs, setFactInputs] = useState<Record<string, string>>({});
   const [speed, setSpeed] = useState<Speed>('instant');
   const [run, setRun] = useState<Run>(EMPTY);
@@ -96,21 +127,78 @@ export function PlayPanel() {
     if (step.knot) setPlayingKnot(step.knot);
   };
 
-  const begin = () => {
+  const begin = (opts: { knot?: string; intro?: boolean } = {}) => {
+    const knot = opts.knot ?? startKnot;
+    const withIntro =
+      (opts.intro ?? (startValue === BEGINNING && !skipIntro)) && screens.length > 0;
+    setIntro(withIntro ? { index: 0, fading: false } : null);
     const values: Record<string, FactValue> = {};
     for (const [name, literal] of Object.entries(factInputs)) {
       const v = factValue(literal);
       if (v !== undefined) values[name] = v;
     }
-    const base: Run = { ...EMPTY, startContact: contactOf(startKnot) };
+    const base: Run = { ...EMPTY, startContact: contactOf(knot) };
     setRun(base);
     setShown(0);
     setPicked(null);
     setEndingHidden(false);
     setBusy(true);
     void client
-      .start(ink, { ...(startKnot ? { knot: startKnot } : {}), facts: values })
+      .start(ink, { ...(knot ? { knot } : {}), facts: values })
       .then((r) => apply(r, base));
+  };
+
+  // The Intro panel's Preview: play from the beginning, with the intro.
+  const previewRef = useRef(() => {});
+  useLayoutEffect(() => {
+    previewRef.current = () => {
+      setStart(BEGINNING);
+      begin({ knot: defaultStart, intro: true });
+    };
+  });
+  useEffect(() => {
+    // The request may be there before the panel mounts (Preview opens it).
+    const check = () => {
+      if (useStore.getState().introPreview === 0) return;
+      useStore.getState().set({ introPreview: 0 });
+      previewRef.current();
+    };
+    const timer = setTimeout(check, 0);
+    const unsubscribe = useStore.subscribe((s, prev) => {
+      if (s.introPreview !== prev.introPreview) check();
+    });
+    return () => {
+      clearTimeout(timer);
+      unsubscribe();
+    };
+  }, []);
+
+  const advanceIntro = () =>
+    setIntro((v) => {
+      if (!v || v.fading) return v;
+      return v.index < screens.length - 1
+        ? { index: v.index + 1, fading: false }
+        : { ...v, fading: true };
+    });
+  const backIntro = () =>
+    setIntro((v) => (v && !v.fading && v.index > 0 ? { index: v.index - 1, fading: false } : v));
+  const fading = intro?.fading ?? false;
+  useEffect(() => {
+    if (!fading) return;
+    const timer = setTimeout(() => setIntro(null), INTRO_FADE_MS);
+    return () => clearTimeout(timer);
+  }, [fading]);
+  const introKeys = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === ' ' || e.key === 'ArrowRight' || e.key === 'Enter') {
+      e.preventDefault();
+      e.stopPropagation();
+      advanceIntro();
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      e.stopPropagation();
+      backIntro();
+    }
   };
 
   const choose = (c: PlayChoice) => {
@@ -174,9 +262,12 @@ export function PlayPanel() {
           <span>Start from</span>
           <select
             data-testid="play-start"
-            value={startKnot}
+            value={startValue}
             onChange={(e) => setStart(e.target.value)}
           >
+            <option value={BEGINNING}>
+              The beginning{screens.length > 0 ? ' (intro first)' : ''}
+            </option>
             {(roots ?? []).map((r) => (
               <option key={`r-${r.contact}`} value={r.knot}>
                 {names.get(r.contact) ?? r.contact}’s start ({r.knot})
@@ -194,6 +285,20 @@ export function PlayPanel() {
             </optgroup>
           </select>
         </label>
+        {startValue === BEGINNING && screens.length > 0 ? (
+          <label className="check">
+            <input
+              type="checkbox"
+              data-testid="play-skip-intro"
+              checked={skipIntro}
+              onChange={(e) => {
+                setSkipIntro(e.target.checked);
+                saveSkipIntro(e.target.checked);
+              }}
+            />
+            Skip intro
+          </label>
+        ) : null}
         {facts.length > 0 ? (
           <details className="play-facts">
             <summary>Story facts at the start</summary>
@@ -239,7 +344,7 @@ export function PlayPanel() {
             className="btn primary"
             data-testid="play-start-button"
             disabled={story.knots.length === 0}
-            onClick={begin}
+            onClick={() => begin()}
           >
             {started ? 'Restart' : '▶ Start'}
           </button>
@@ -344,6 +449,17 @@ export function PlayPanel() {
         </div>
       ) : null}
 
+      {intro && screens.length > 0 ? (
+        <IntroView
+          screens={screens}
+          index={Math.min(intro.index, screens.length - 1)}
+          fading={intro.fading}
+          onNext={advanceIntro}
+          onBack={backIntro}
+          onKeyDown={introKeys}
+        />
+      ) : null}
+
       {ending && !waiting && !endingHidden ? (
         <div className="play-ending" data-testid="play-ending">
           <div className="play-ending-card">
@@ -354,7 +470,7 @@ export function PlayPanel() {
               <p className="hint error">“{ending.id}” isn’t in endings.json.</p>
             ) : null}
             <div className="actions">
-              <button type="button" className="btn primary" onClick={begin}>
+              <button type="button" className="btn primary" onClick={() => begin()}>
                 Restart
               </button>
               <button type="button" className="btn" onClick={() => setEndingHidden(true)}>
@@ -365,6 +481,71 @@ export function PlayPanel() {
         </div>
       ) : null}
     </aside>
+  );
+}
+
+/**
+ * The game's intro: one fullscreen line at a time, tap to go on, then a fade
+ * into the chat. The back button and the "2 / 4" count are editor extras.
+ */
+function IntroView({
+  screens,
+  index,
+  fading,
+  onNext,
+  onBack,
+  onKeyDown,
+}: {
+  screens: IntroScreen[];
+  index: number;
+  fading: boolean;
+  onNext: () => void;
+  onBack: () => void;
+  onKeyDown: (e: KeyboardEvent<HTMLDivElement>) => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    ref.current?.focus();
+  }, []);
+  return (
+    <div
+      ref={ref}
+      className={`play-intro${fading ? ' fading' : ''}`}
+      data-testid="play-intro"
+      role="region"
+      aria-label="Intro"
+      tabIndex={0}
+      style={{ transitionDuration: `${INTRO_FADE_MS}ms` }}
+      onKeyDown={onKeyDown}
+    >
+      <div
+        className="play-intro-screen"
+        data-testid="play-intro-screen"
+        title="Click, Space or → to go on"
+        onClick={onNext}
+      >
+        <p data-testid="play-intro-text">{screens[index]?.text}</p>
+      </div>
+      <div className="play-intro-bar">
+        <button
+          type="button"
+          className="btn ghost small"
+          data-testid="play-intro-back"
+          aria-label="Previous intro screen"
+          title="Previous screen (←) — only in the editor"
+          disabled={index === 0 || fading}
+          onClick={onBack}
+        >
+          ←
+        </button>
+        <span data-testid="play-intro-count" title="Only in the editor">
+          {index + 1} / {screens.length}
+        </span>
+      </div>
+      <p className="play-intro-note">
+        In the game, the story starts running while the intro is shown.
+      </p>
+    </div>
   );
 }
 

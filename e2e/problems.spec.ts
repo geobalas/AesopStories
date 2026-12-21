@@ -7,8 +7,8 @@ const TWO = readFileSync('fixtures/two-characters/story.ink', 'utf8');
 test('broken: every problem is listed, with the badge count and card dots', async ({ page }) => {
   await openFixture(page, 'broken');
   const rows = page.getByTestId('problem');
-  await expect(rows).toHaveCount(26); // rules + compiler (fixtures/broken/expected-problems.txt)
-  await expect(page.getByTestId('problems-badge')).toHaveText('⚠ 21');
+  await expect(rows).toHaveCount(27); // rules + compiler (fixtures/broken/expected-problems.txt)
+  await expect(page.getByTestId('problems-badge')).toHaveText('⚠ 22');
   await expect(rows.filter({ hasText: 'Ink compiler:' })).toHaveCount(3);
   await expect(page.locator('[data-scene="lonely"] [data-testid=problem-dot]')).toHaveClass(
     /sev-warning/,
@@ -18,7 +18,7 @@ test('broken: every problem is listed, with the badge count and card dots', asyn
   );
 
   await page.getByTestId('problems').getByRole('button', { name: /tips/ }).click(); // hide infos
-  await expect(rows).toHaveCount(21);
+  await expect(rows).toHaveCount(22);
 });
 
 test('clicking a problem selects and centres the item', async ({ page }) => {

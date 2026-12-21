@@ -148,7 +148,7 @@ export function setMember(
   obj: Obj,
   key: string,
   value: unknown,
-  file: 'characters' | 'endings',
+  file: 'characters' | 'endings' | 'intro',
 ): OpResult {
   const json = JSON.stringify(value);
   const m = obj.members.find((x) => x.key === key);

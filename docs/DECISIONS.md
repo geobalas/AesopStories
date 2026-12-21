@@ -243,3 +243,25 @@ One line of reasoning per decision. Newest at the bottom of each section.
   - each "+" gap's menu options are cached per story state instead of recomputed on every store change.
   The benchmarks are in `tests/view/bench.test.ts` (enforced locally, reported on CI like the others).
 - **Writer guide screenshots** are part of the guide, so they are committed (`docs/guide/`), unlike report screenshots. They were taken from the Anna test story.
+
+## Stage 13: Intro
+
+- **Numbered stage 13, not 12:** stage 12 (Deploy and polish) was already done when the intro was asked for as "Stage 12 — Intro".
+- **Line breaks: Enter commits.** The game's `IntroScreen.tsx` renders the text as `<p>{screen.text}</p>` with no `white-space` rule, so a `\n` shows as a space. The editor turns typed or pasted line breaks into spaces, and Enter (like Esc or leaving the field) commits.
+- **`Sources.intro` is `string | null`;** `null` means the file isn't there. Patches to a `null` intro create the file; nothing in the editor deletes it. Auto-save never writes `null`: after undoing the screen that created the file, the file stays on disk (and is reloaded on the next open). Missing characters/endings files are still created on first save; a missing intro.json isn't (INTRO003 asks for a screen instead).
+- **A blank intro.json counts as missing** (INTRO003, quick fix replaces it), like blank characters/endings files.
+- **Ops address screens by position, not id,** because ids can be duplicated (INTRO001) and the writer never sees them. Ids never change when screens move: moves swap entry text, separators stay.
+- **New screens start with empty text** (INTRO002 until the writer types). The INTRO003 quick fix makes such a screen too, and opens the Intro panel on it.
+- **Adding to an empty `"screens": []`** follows the root object's style; with no screen to copy, a multi-line file gets one screen per line (the game's own style), a one-line file stays on one line.
+- **Whitespace-only text is INTRO002,** although the game's schema only rejects `""`: the game would show a blank screen. Documented next to the mirrored schema in `src/format/files.ts`.
+- **An empty id is INTRO001** ("has no id", quick fix "Give it a new id"), since the game's schema requires a non-empty id.
+- **INTRO003's message is always "The game needs at least one intro screen."** (missing file or no screens); the problem row shows `intro.json`, and the panel's empty state explains the intro.
+- **INTRO004 lists every unknown field once** (top level and screens), on the line of the first; "Remove them" removes all of them in one undo step.
+- **Problem locations got an optional `screen` index;** clicking an intro problem opens the sidebar and focuses that card (or the empty state's button).
+- **Restoring a version recorded before stage 13** (no `intro` in it) keeps the current intro, so restoring never removes intro.json. Those versions read as `intro: null`, and their hash stays the same (`hashSources` only adds an intro part when there is one), so the first auto-save after upgrading doesn't record a duplicate.
+- **External changes:** as for the other files, a save only checks the files it writes; the window-focus check covers intro.json too. A deleted intro.json reloads as `null`.
+- **Play "the beginning"** starts the same scene the old default did (the first unlocked character's root) and shows the intro over the chat while the story runs underneath, as in the game. The intro view covers the whole panel below its header, like the ending card. Enter also advances (like Space and →). The fade uses `INTRO_FADE_MS = 600` in `contract.ts`, the game's `timings.intro.fadeOutMs`.
+- **Preview** in the Intro panel opens Play at "the beginning" and always shows the intro, even with "Skip intro" ticked.
+- **Deleting a screen shows a toast:** "Intro screen deleted." or, for the last one, "The game needs at least one intro screen."
+- **`fixtures/broken/expected-problems.txt` gained `INTRO003 intro:1`:** the fixture has no intro.json, which the game now needs. The fixture files are unchanged.
+- **`# intro` / `# intro_end` are reserved by the game for a future branching Ink intro and currently ignored by the engine. The editor treats them as ordinary tags.**

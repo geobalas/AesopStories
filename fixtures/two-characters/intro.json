@@ -1,0 +1,6 @@
+{
+  "screens": [
+    { "id": "s1", "text": "Day one." },
+    { "id": "s2", "text": "Your phone lights up." }
+  ]
+}

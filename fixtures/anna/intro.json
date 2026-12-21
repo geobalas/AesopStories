@@ -1,0 +1,8 @@
+{
+  "screens": [
+    { "id": "s1", "text": "It started this morning. Nobody had a name for it yet." },
+    { "id": "s2", "text": "By noon the streets were empty. The phone network was the last thing still working." },
+    { "id": "s3", "text": "You've been staring at yours for an hour, not calling anyone." },
+    { "id": "s4", "text": "Then it buzzes." }
+  ]
+}

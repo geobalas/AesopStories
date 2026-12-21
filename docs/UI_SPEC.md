@@ -17,10 +17,11 @@ The audience is a writer working for hours at a time, so the UI should be calm a
 ┌──────────────────────────────────────────────────────────────────────────┐
 │ Story title ▾  │ Saved 14:32 │ ↶ ↷ │ ▶ Play │ ⚠ 3 │ Versions │ Tidy up │ ⋯ │  top bar
 ├────────┬───────────────────────────────────────────────────┬─────────────┤
-│Chars   │                                                   │ Inspector   │
-│Endings │              canvas (lanes of scene cards)        │ (selected   │
-│Story   │                                                   │  item form) │
-│ facts  │                                                   │             │
+│Notes   │                                                   │ Inspector   │
+│Chars   │              canvas (lanes of scene cards)        │ (selected   │
+│Endings │                                                   │  item form) │
+│Intro   │                                                   │             │
+│Facts   │                                                   │             │
 ├────────┴───────────────────────────────────────────────────┴─────────────┤
 │ Problems (collapsible)                                                    │
 └──────────────────────────────────────────────────────────────────────────┘
@@ -75,7 +76,7 @@ Shows a form for the selected thing. Edits apply as you type (debounced 300 ms; 
 - **Condition block:** branches list (reorder, add, remove, edit condition), "Convert to 1st visit / later".
 - **Story fact (set):** fact picker, value field (typed by the fact's default: true/false toggle, number, or text).
 - **Raw Ink editor:** CodeMirror with Ink highlighting over the whole scene's text. Shows parse diagnostics live and compile errors after 500 ms. **Apply** replaces the scene text and **Cancel** reverts. If the result changes the scene name, the editor warns that references won't be updated automatically.
-- **Nothing selected:** story summary (scenes, messages, words, characters, endings, problem counts) and view settings (back-edges as chips/arrows, show logic chips, compact cards).
+- **Nothing selected:** story summary (scenes, messages, words, characters, endings, intro screens, problem counts) and view settings (back-edges as chips/arrows, show logic chips, compact cards).
 
 ## 7. Left sidebar
 
@@ -83,17 +84,19 @@ Shows a form for the selected thing. Edits apply as you type (debounced 300 ms; 
 
 - **Characters:** list with color dot, name, id, "starts unlocked" toggle, message count. Add / edit (id auto-slug from name, editable until referenced, then "Change id…" updates references) / drag to reorder lanes / delete (blocked while referenced, with a list of uses). Choose a color from a palette of 12 plus a custom hex.
 - **Endings:** list with title. The editor has fields for id, title and body (multi-line; paragraphs separated by blank lines). "Used by" shows the scenes that reference it, and "Add ending here" inserts it into the selected scene.
+- **Intro** (stage 13): the fullscreen lines the game shows, one per tap, before the chat opens (`intro.json`). An ordered list of numbered screen cards (1, 2, 3…) showing the text; ids are never shown. Click a card to edit its text in an auto-growing textarea; Enter, Esc or leaving the field commits (there are no line breaks: the game shows each screen as one paragraph). Typing is one undo step per focus. Reorder by dragging, or with Alt+↑/↓ while a card is focused. A "+" between cards and "+ Add screen" at the end add a screen, which opens for editing. The card's ⋯ menu adds a screen above/below, moves it, or deletes it; Delete/Backspace on a focused card (not editing) deletes it too (undoable; deleting the last screen shows the toast "The game needs at least one intro screen."). Missing file or no screens: "The game needs an intro: a few fullscreen lines the player taps through before the chat opens." with an **Add intro screen** button (creates `intro.json` if it's missing). An unreadable file shows why and disables intro editing. **Preview** plays the intro in the Play panel. Clicking an intro problem opens this panel on that screen.
 - **Story facts (VARs):** name, default value, type badge. "Read in" / "Changed in" lists link to the items. Add / rename / delete (delete blocked while referenced).
 
 ## 8. Problems panel
 
-A list grouped by severity, each row showing an icon, message, scene and line, and quick-fix buttons. Clicking a row selects and centres the item. There are filters per severity, and the top-bar badge shows the error+warning count. Compile errors from inkjs show "Ink compiler:" before the message.
+A list grouped by severity, each row showing an icon, message, scene and line, and quick-fix buttons. Clicking a row selects and centres the item (for `intro.json` problems: opens the Intro panel on that screen). There are filters per severity, and the top-bar badge shows the error+warning count. Compile errors from inkjs show "Ink compiler:" before the message.
 
 ## 9. Play panel (preview)
 
 A phone-sized chat preview docked on the right, which replaces the inspector while open.
 
-- **Start from:** a character's root (default) or "this scene" (the selected scene). Story facts can be pre-set in a small table before starting.
+- **Start from:** "the beginning" (default: the intro screens, then the first unlocked character's root), a character's root, or "this scene" (the selected scene). Only "the beginning" shows the intro. A **Skip intro** checkbox (remembered) starts the beginning without it. Story facts can be pre-set in a small table before starting.
+- **Intro view** (as in the game): each screen fills the panel with centred serif text on the chat background; click/tap, Space, Enter or → goes on; there's no way back in the game, and after the last screen the view fades out over 600 ms into the chat. Editor-only extras: a ← button (and the ← key) to go back, a "2 / 4" count, and the footer note "In the game, the story starts running while the intro is shown." (the story is started at the same moment, as in the game).
 - Plays with inkjs: messages appear as bubbles per sender (one thread per contact, with tabs when there are several). Waits are shown as "⏱ 5m (skipped)" rows; a "Real time ×1 / ×60 / instant" toggle defaults to instant. Busy, offline, kill and unlock appear as system rows. Reply options show as buttons.
 - The currently playing scene is highlighted on the canvas. "Jump to scene" is available on every bubble.
 - Endings show the ending's title and body as a full-panel card, with a "Restart" button.
@@ -112,8 +115,9 @@ A drawer listing snapshots grouped by day. Each row shows the time, the reason i
 | Cmd/Ctrl+F | Find |
 | Enter (item selected) | Edit text |
 | Esc | Stop editing / clear selection |
-| Delete / Backspace (item selected, not editing) | Delete item (undoable) |
-| Alt+↑ / Alt+↓ | Move item up/down |
+| Delete / Backspace (item selected, not editing) | Delete item (undoable); on a focused intro card, delete that screen |
+| Alt+↑ / Alt+↓ | Move item up/down (or the focused intro card) |
+| Space / → / ← (intro view in Play) | Next / previous intro screen |
 | M / R / W | Insert message / reply / wait after the selection |
 | N | New scene at the viewport centre |
 | P | Toggle play panel |

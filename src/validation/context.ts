@@ -4,7 +4,7 @@
  * entry doesn't hide every contact).
  */
 import type { FileKey } from '../edits/patch';
-import type { Character, Endings, FileParse } from '../format/files';
+import type { Character, Endings, FileParse, Intro } from '../format/files';
 import { forEachItem, knotItems, type Analysis, type Item } from '../semantics';
 import {
   lineOf,
@@ -27,6 +27,9 @@ export interface ValidationInput {
   charactersText: string;
   endings: FileParse<Endings>;
   endingsText: string;
+  intro: FileParse<Intro>;
+  /** `null`: intro.json doesn't exist. */
+  introText: string | null;
 }
 
 export interface Contact {

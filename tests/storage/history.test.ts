@@ -24,7 +24,7 @@ const meta = (
   summary: '',
   hash: id,
 });
-const src = (ink: string) => ({ ink, characters: '[]', endings: '{}' });
+const src = (ink: string) => ({ ink, characters: '[]', endings: '{}', intro: null });
 
 describe('retention', () => {
   it('keeps everything from the last hour', () => {
@@ -106,7 +106,12 @@ describe('History', () => {
 
 describe('change summary', () => {
   const anna = readFileSync('fixtures/anna/story.ink', 'utf8');
-  const s = (ink: string, characters = '[]', endings = '{}') => ({ ink, characters, endings });
+  const s = (ink: string, characters = '[]', endings = '{}') => ({
+    ink,
+    characters,
+    endings,
+    intro: null,
+  });
 
   it('describes message, reply and scene changes', () => {
     const k = '=== a ===\nHi # from:x\n* [Yes] -> b\n=== b ===\nOk # from:x\n';

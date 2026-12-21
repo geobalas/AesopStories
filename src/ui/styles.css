@@ -2313,3 +2313,200 @@ button {
   margin: 0 0 6px;
   font-size: 15px;
 }
+
+/* ─── Intro (stage 13) ───────────────────────────────────────────────────── */
+.intro-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.intro-screens {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+}
+.intro-screen {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  padding: 6px 4px 6px 8px;
+}
+.intro-screen:focus-visible,
+.intro-screen.editing {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+.intro-screen.drop {
+  border-color: var(--accent);
+  box-shadow: 0 -2px 0 var(--accent);
+}
+.intro-screen.dragging {
+  opacity: 0.5;
+}
+.intro-number {
+  flex: none;
+  min-width: 18px;
+  height: 18px;
+  border-radius: 9px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 1px;
+}
+.intro-text {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  padding: 1px 0;
+  cursor: text;
+  overflow-wrap: anywhere;
+  font-family: Georgia, 'Times New Roman', serif;
+}
+.intro-text-input {
+  flex: 1;
+  min-width: 0;
+  resize: none;
+  overflow: hidden;
+  font: inherit;
+  font-family: Georgia, 'Times New Roman', serif;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 2px 4px;
+  background: var(--panel);
+  color: var(--text);
+}
+.intro-menu-wrap {
+  position: relative;
+  flex: none;
+}
+.intro-menu {
+  position: absolute;
+  right: 0;
+  top: 100%;
+  z-index: 20;
+  min-width: 170px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+}
+.intro-menu button {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  padding: 5px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.intro-menu button:hover:not(:disabled) {
+  background: var(--panel-2);
+}
+.intro-menu button:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+.intro-menu button.danger {
+  color: var(--danger);
+}
+.intro-menu kbd {
+  color: var(--muted);
+  font-size: 11px;
+  font-family: inherit;
+}
+.intro-insert {
+  height: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.intro-insert-btn {
+  width: 18px;
+  height: 14px;
+  line-height: 12px;
+  padding: 0;
+  font-size: 12px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--panel);
+  color: var(--muted);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.1s;
+}
+.intro-insert:hover .intro-insert-btn,
+.intro-insert-btn:focus-visible {
+  opacity: 1;
+}
+.intro-empty .muted {
+  margin: 0 0 8px;
+}
+
+/* The Play panel's intro view: like the game's fullscreen intro. */
+.play-intro {
+  position: absolute;
+  z-index: 11;
+  inset: 37px 0 0;
+  background: var(--panel-2);
+  display: flex;
+  flex-direction: column;
+  transition-property: opacity;
+  transition-timing-function: ease;
+  outline: none;
+}
+.play-intro.fading {
+  opacity: 0;
+  pointer-events: none;
+}
+.play-intro-screen {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px;
+  text-align: center;
+  cursor: pointer;
+  user-select: none;
+}
+.play-intro-screen p {
+  margin: 0;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-weight: 300;
+  font-size: 19px;
+  line-height: 1.64;
+  color: var(--text);
+}
+.play-intro-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.play-intro-note {
+  padding: 0 10px 8px;
+  font-size: 11.5px;
+  color: var(--muted);
+  text-align: center;
+}

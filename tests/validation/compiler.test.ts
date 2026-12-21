@@ -33,7 +33,7 @@ describe('compiler messages', () => {
 
   it('locates lines: the innermost item, else the scene, else just the line', () => {
     const ink = 'VAR x = 1\n\n=== a ===\nHi\n\n* [Go] -> a\n';
-    const d = derive({ ink, characters: '', endings: '' });
+    const d = derive({ ink, characters: '', endings: '', intro: null });
     const at = (line: number) =>
       compilerProblems(d.validation, [{ severity: 'error', line, message: 'm', raw: 'm' }])[0]!
         .location;

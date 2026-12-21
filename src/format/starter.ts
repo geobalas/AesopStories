@@ -1,10 +1,12 @@
 /**
  * Starter files for "New story" (CLAUDE.md §7.1). The first character's
  * conversation starts in `<id>_start` (root rule 2 in contract.ts), and the
- * top-level divert points there too (rule 3).
+ * top-level divert points there too (rule 3). intro.json gets one starter
+ * screen, which INTRO005 flags until the writer changes it.
  */
 import type { Sources } from '../edits/patch';
-import { ROOT_SUFFIX } from './contract';
+import { INTRO_STARTER_TEXT, ROOT_SUFFIX } from './contract';
+import { newIntroFile } from './files';
 
 export interface StarterInput {
   title: string;
@@ -40,5 +42,5 @@ export function starterFiles({ title, characterName, color }: StarterInput): Sou
   ].join('\n');
   const j = JSON.stringify;
   const characters = `[\n  { "id": ${j(id)}, "name": ${j(name)}, "avatarColor": ${j(color)}, "startsUnlocked": true }\n]\n`;
-  return { ink, characters, endings: '{}\n' };
+  return { ink, characters, endings: '{}\n', intro: newIntroFile('s1', INTRO_STARTER_TEXT, '\n') };
 }

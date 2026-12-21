@@ -22,11 +22,20 @@ export const SAVE_STATUS_TEXT: Record<SaveStatus, string> = {
 export const AUTOSAVE_DELAY = 1500;
 export const RETRY_DELAYS = [2000, 4000, 8000, 16000, 30000, 60000];
 
-/** Content written for a JSON file that doesn't exist yet. */
-export const MISSING_FILE_DEFAULTS: Record<Exclude<FileKey, 'ink'>, string> = {
+/**
+ * Content written for a characters/endings file that doesn't exist yet.
+ * intro.json is never created by saving: a missing one stays `null` (INTRO003)
+ * until the writer adds a screen.
+ */
+export const MISSING_FILE_DEFAULTS: Record<'characters' | 'endings', string> = {
   characters: '[]\n',
   endings: '{}\n',
 };
+
+/** What a file reads as when it's missing on disk. */
+function missingText(f: FileKey): string | null {
+  return f === 'ink' ? '' : f === 'intro' ? null : MISSING_FILE_DEFAULTS[f];
+}
 
 export interface Timers {
   now(): number;
@@ -65,13 +74,27 @@ export interface SaveControllerOptions {
   events?: SaveEvents;
 }
 
-/** Sources as the editor should hold them: missing JSON files get their default content. */
+/**
+ * Sources as the editor should hold them: missing characters/endings files
+ * get their default content; a missing intro.json stays `null`.
+ */
 export function withDefaults(read: ReadResult): Sources {
   return {
     ink: read.sources.ink,
     characters: read.meta.characters ? read.sources.characters : MISSING_FILE_DEFAULTS.characters,
     endings: read.meta.endings ? read.sources.endings : MISSING_FILE_DEFAULTS.endings,
+    intro: read.meta.intro ? read.sources.intro : null,
   };
+}
+
+/**
+ * Whether the editor's text for a file differs from disk in a way saving
+ * would write. An intro of `null` in the editor (e.g. after undoing its
+ * creation) is never written: the editor never deletes intro.json.
+ */
+function differs(current: Sources, disk: Sources, f: FileKey): boolean {
+  if (f === 'intro' && current.intro === null) return false;
+  return current[f] !== disk[f];
 }
 
 export class SaveController {
@@ -115,7 +138,7 @@ export class SaveController {
 
   /** Whether the editor holds changes that aren't on disk (or, in fallback, in versions). */
   get dirty(): boolean {
-    return FILE_KEYS.some((f) => this.current[f] !== this.disk[f]);
+    return FILE_KEYS.some((f) => differs(this.current, this.disk, f));
   }
 
   /** The editor's sources changed. Schedules an auto-save if they differ from disk. */
@@ -221,10 +244,15 @@ export class SaveController {
     this.timer = undefined;
   }
 
-  /** Files whose editor text differs from disk, plus (optionally) files missing on disk. */
+  /**
+   * Files whose editor text differs from disk, plus (optionally) files
+   * missing on disk. A missing intro.json is only written once it has text.
+   */
   private changedFiles(includeMissing: boolean): FileKey[] {
     return FILE_KEYS.filter(
-      (f) => this.current[f] !== this.disk[f] || (includeMissing && this.meta[f] === null),
+      (f) =>
+        differs(this.current, this.disk, f) ||
+        (includeMissing && this.meta[f] === null && this.current[f] !== null),
     );
   }
 
@@ -273,9 +301,11 @@ export class SaveController {
         }
       }
       for (const f of changed) {
-        const lastModified = await this.folder.write(f, sources[f]);
-        this.meta[f] = { lastModified, hash: hashText(sources[f]) };
-        this.disk = { ...this.disk, [f]: sources[f] };
+        const text = sources[f];
+        if (text === null) continue; // never deletes a file
+        const lastModified = await this.folder.write(f, text);
+        this.meta[f] = { lastModified, hash: hashText(text) };
+        this.disk = { ...this.disk, [f]: text };
       }
       this.attempt = 0;
       this.lastSavedAt = this.timers.now();
@@ -309,7 +339,8 @@ export class SaveController {
       }
       if (!state && !known) continue;
       changedFiles.push(f);
-      theirs[f] = state ? state.text : f === 'ink' ? '' : MISSING_FILE_DEFAULTS[f];
+      // Sources is indexed by a union key here, so TS wants a value valid for every file.
+      (theirs as Record<FileKey, string | null>)[f] = state ? state.text : missingText(f);
       meta[f] = state ? { lastModified: state.lastModified, hash: hash! } : null;
     }
     if (changedFiles.length === 0) return undefined;

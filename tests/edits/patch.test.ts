@@ -6,7 +6,7 @@ import {
   type Sources,
 } from '../../src/edits/patch';
 
-const sources: Sources = { ink: 'Hello world\n', characters: '[]', endings: '{}' };
+const sources: Sources = { ink: 'Hello world\n', characters: '[]', endings: '{}', intro: null };
 
 describe('applyPatches', () => {
   it('applies replacements, insertions and deletions from the end backwards', () => {
@@ -24,7 +24,7 @@ describe('applyPatches', () => {
       { file: 'characters', start: 1, end: 1, text: '1' },
       { file: 'endings', start: 0, end: 2, text: '{"a":1}' },
     ]);
-    expect(out).toEqual({ ink: sources.ink, characters: '[1]', endings: '{"a":1}' });
+    expect(out).toEqual({ ink: sources.ink, characters: '[1]', endings: '{"a":1}', intro: null });
     expect(sources.characters).toBe('[]');
   });
 

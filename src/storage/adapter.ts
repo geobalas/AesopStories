@@ -1,5 +1,5 @@
 /**
- * Storage adapters (CLAUDE.md §7.1). A story is a folder with three files; an
+ * Storage adapters (CLAUDE.md §7.1). A story is a folder with four files; an
  * adapter opens it as a StoryFolder. Implementations: fsAccess (File System
  * Access API), fallback (picked files; saving goes to browser versions only)
  * and memory (tests and e2e, `?storage=memory`).
@@ -8,7 +8,7 @@ import type { FileKey, Sources } from '../edits/patch';
 
 export type AdapterKind = 'fs' | 'fallback' | 'memory';
 
-export const FILE_KEYS: readonly FileKey[] = ['ink', 'characters', 'endings'];
+export const FILE_KEYS: readonly FileKey[] = ['ink', 'characters', 'endings', 'intro'];
 
 /** What we know about a file on disk: when it last changed and a hash of its content. */
 export interface FileMeta {

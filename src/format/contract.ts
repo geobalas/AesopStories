@@ -10,6 +10,12 @@ import { isDuration } from './duration';
 export const STORY_FILE = 'story.ink';
 export const CHARACTERS_FILE = 'characters.json';
 export const ENDINGS_FILE = 'endings.json';
+/** The fullscreen intro the game shows before the chat opens. Required by the game. */
+export const INTRO_FILE = 'intro.json';
+/** Text of the starter intro screen ("New story"); INTRO005 flags it until it's edited. */
+export const INTRO_STARTER_TEXT = 'Write the first intro line here.';
+/** How long the game's intro takes to fade into the chat (its `timings.intro.fadeOutMs`). */
+export const INTRO_FADE_MS = 600;
 
 /** `id` format for characters.json entries. */
 export const CONTACT_ID_RE = /^[a-z0-9_]+$/;

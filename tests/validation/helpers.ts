@@ -3,8 +3,16 @@ import { compileInk } from '../../src/compiler/compile';
 import { compilerProblems, type Problem } from '../../src/validation';
 import { derive } from '../../src/view/derive';
 
-export function problemsOf(ink: string, characters = '', endings = ''): Problem[] {
-  return derive({ ink, characters, endings }).problems;
+/** A valid intro.json, so rule tests about the story don't also get INTRO003. */
+export const INTRO = '{ "screens": [{ "id": "s1", "text": "Hello." }] }\n';
+
+export function problemsOf(
+  ink: string,
+  characters = '',
+  endings = '',
+  intro: string | null = INTRO,
+): Problem[] {
+  return derive({ ink, characters, endings, intro }).problems;
 }
 
 export function fixtureProblems(dir: string, withCompiler = true): Problem[] {
@@ -13,6 +21,7 @@ export function fixtureProblems(dir: string, withCompiler = true): Problem[] {
     ink: r('story.ink'),
     characters: r('characters.json'),
     endings: r('endings.json'),
+    intro: existsSync(`${dir}/intro.json`) ? readFileSync(`${dir}/intro.json`, 'utf8') : null,
   });
   return withCompiler
     ? [...d.problems, ...compilerProblems(d.validation, compileInk(r('story.ink')).messages)]

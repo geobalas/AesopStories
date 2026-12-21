@@ -12,6 +12,17 @@ export function hashText(text: string, seed = 0): string {
   return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36) + ':' + text.length.toString(36);
 }
 
-export function hashSources(s: { ink: string; characters: string; endings: string }): string {
-  return [hashText(s.ink), hashText(s.characters), hashText(s.endings)].join('|');
+/**
+ * A hash of all sources. Without an intro.json it's the three-file hash of
+ * versions recorded before intro.json was a story file, so those still match.
+ */
+export function hashSources(s: {
+  ink: string;
+  characters: string;
+  endings: string;
+  intro?: string | null;
+}): string {
+  const parts = [hashText(s.ink), hashText(s.characters), hashText(s.endings)];
+  if (s.intro != null) parts.push(hashText(s.intro));
+  return parts.join('|');
 }

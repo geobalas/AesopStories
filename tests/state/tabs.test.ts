@@ -7,7 +7,7 @@ const story = {
   key: 'k',
   name: 'n',
   kind: 'memory' as const,
-  files: { ink: 'story.ink', characters: 'c', endings: 'e' },
+  files: { ink: 'story.ink', characters: 'c', endings: 'e', intro: 'i' },
   canWrite: true,
 };
 afterEach(() => st().closeStory());
@@ -34,7 +34,7 @@ describe('remembered condition tabs follow their scene', () => {
   it('renaming a scene keeps the tab selected in each of its condition blocks', () => {
     const ink =
       '-> a\n=== a ===\n{x:\n    A # from:s\n- else:\n    B # from:s\n}\n{y:\n    C # from:s\n- else:\n    D # from:s\n}\n-> END\n';
-    st().loadStory({ ink, characters: '', endings: '' }, story);
+    st().loadStory({ ink, characters: '', endings: '', intro: null }, story);
     st().setCondTab('a#0', 1);
     st().setCondTab('a#1', 1);
     expect(st().dispatch({ type: 'renameScene', from: 'a', to: 'hall' })).toBe(true);
@@ -63,7 +63,7 @@ describe('remembered tabs follow their block when blocks are added or removed ab
   };
 
   it('wrapping an item above in a new condition, then removing it again', () => {
-    st().loadStory({ ink, characters: '', endings: '' }, story);
+    st().loadStory({ ink, characters: '', endings: '', intro: null }, story);
     st().setCondTab('a#0', 1); // the y block shows "otherwise"
     const hi = itemId('Hi.');
     expect(st().dispatch({ type: 'wrapInCondition', from: hi, to: hi, condition: 'x' })).toBe(true);
@@ -76,7 +76,7 @@ describe('remembered tabs follow their block when blocks are added or removed ab
   });
 
   it('adding a condition block above with the insert menu', () => {
-    st().loadStory({ ink, characters: '', endings: '' }, story);
+    st().loadStory({ ink, characters: '', endings: '', intro: null }, story);
     st().setCondTab('a#0', 1);
     expect(
       st().dispatch({
@@ -92,7 +92,7 @@ describe('remembered tabs follow their block when blocks are added or removed ab
   it('a scene created between other changes keeps the tabs of blocks in between', () => {
     const two =
       '-> a\n=== a ===\n* [Go]\n    {y:\n        C # from:s\n    - else:\n        D # from:s\n    }\n=== b ===\n-> END\n';
-    st().loadStory({ ink: two, characters: '', endings: '' }, story);
+    st().loadStory({ ink: two, characters: '', endings: '', intro: null }, story);
     st().setCondTab('a#0', 1);
     const d = st().derived!;
     const go = [...d.nodes.values()].find((n) => n.kind === 'Choice')!.id;

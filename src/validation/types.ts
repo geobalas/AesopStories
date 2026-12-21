@@ -27,7 +27,12 @@ export type RuleId =
   | 'CON002'
   | 'CON003'
   | 'LAY001'
-  | 'JSON001';
+  | 'JSON001'
+  | 'INTRO001'
+  | 'INTRO002'
+  | 'INTRO003'
+  | 'INTRO004'
+  | 'INTRO005';
 
 export interface ProblemLocation {
   file: FileKey;
@@ -37,6 +42,8 @@ export interface ProblemLocation {
   cstId?: NodeId;
   /** 1-based line in the file. */
   line: number;
+  /** intro.json problems: the position of the screen (absent: the whole intro). */
+  screen?: number;
 }
 
 export interface QuickFix {

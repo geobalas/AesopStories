@@ -40,9 +40,16 @@ const ink = (page: Page) =>
       ).__storyGraph.store.getState().sources.ink,
   );
 
+/** Opens the Play panel. These tests are about the chat, so the intro is skipped. */
 async function openPlay(page: Page) {
   await page.getByTestId('play-toggle').click();
   await expect(page.getByTestId('play-panel')).toBeVisible();
+  await skipIntro(page);
+}
+
+async function skipIntro(page: Page) {
+  const box = page.getByTestId('play-skip-intro');
+  if (await box.count()) await box.check();
 }
 
 test('play anna choosing the first reply each time until a set of replies repeats', async ({
@@ -50,7 +57,7 @@ test('play anna choosing the first reply each time until a set of replies repeat
 }) => {
   await openFixture(page, 'anna');
   await openPlay(page);
-  await expect(page.getByTestId('play-start')).toHaveValue('start');
+  await expect(page.getByTestId('play-start')).toHaveValue(':beginning');
   await page.getByTestId('play-start-button').click();
 
   const seen = new Set<string>();
@@ -138,6 +145,7 @@ test('jump to scene, P toggles the panel, and closing clears the highlight', asy
   await page.keyboard.press('p');
   await expect(page.getByTestId('play-panel')).toBeVisible();
   await expect(page.getByTestId('inspector')).toHaveCount(0);
+  await skipIntro(page);
   await page.getByTestId('play-start-button').click();
   await page.getByTestId('play-choice').first().click();
   const bubble = page.getByTestId('play-bubble').first();

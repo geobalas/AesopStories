@@ -26,3 +26,5 @@ JSON001 characters:1
 INK001 ink:21
 INK001 ink:25
 INK002 ink:46
+# broken has no intro.json, which the game needs (stage 13).
+INTRO003 intro:1

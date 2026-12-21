@@ -18,7 +18,7 @@ import {
   type TextPatch,
 } from '../../../src/edits';
 import { analyse, type Item } from '../../../src/semantics';
-import { parseCharacters, parseEndings } from '../../../src/format';
+import { parseCharacters, parseEndings, parseIntro } from '../../../src/format';
 import { validate } from '../../../src/validation';
 import { parse, print, walk, type CstNode } from '../../../src/syntax';
 
@@ -77,7 +77,7 @@ const opsFor = (id: number, node: CstNode, tagIds: number[]): EditOp[] => {
 
 describe.each(['anna', 'two-characters'])('op properties on %s', (name) => {
   const src = readFileSync(`fixtures/${name}/story.ink`, 'utf8');
-  const sources: Sources = { ink: src, characters: '', endings: '' };
+  const sources: Sources = { ink: src, characters: '', endings: '', intro: null };
   const { cst } = parse(src);
   const { story } = analyse(cst, src);
   const nodes = new Map<number, CstNode>();
@@ -134,7 +134,7 @@ function choices(items: Item[], out: Extract<Item, { t: 'choice' }>[] = []) {
 
 describe.each(['anna', 'two-characters'])('reply and scene op properties on %s', (name) => {
   const src = readFileSync(`fixtures/${name}/story.ink`, 'utf8');
-  const sources: Sources = { ink: src, characters: '', endings: '' };
+  const sources: Sources = { ink: src, characters: '', endings: '', intro: null };
   const { cst } = parse(src);
   const { story } = analyse(cst, src);
   const knots = story.knots.map((k) => k.name);
@@ -215,7 +215,7 @@ describe.each(['anna', 'two-characters'])(
   'condition, story fact and cycle op properties on %s',
   (name) => {
     const src = readFileSync(`fixtures/${name}/story.ink`, 'utf8');
-    const sources: Sources = { ink: src, characters: '', endings: '' };
+    const sources: Sources = { ink: src, characters: '', endings: '', intro: null };
     const { cst } = parse(src);
     const { story, symbols } = analyse(cst, src);
     const blocks: CstNode[] = [];
@@ -332,6 +332,7 @@ describe.each(['anna', 'two-characters'])(
       ink: read('story.ink'),
       characters: read('characters.json'),
       endings: read('endings.json'),
+      intro: read('intro.json'),
     };
     const { cst } = parse(sources.ink);
     const { story } = analyse(cst, sources.ink);
@@ -373,6 +374,8 @@ describe.each(['anna', 'two-characters'])(
           charactersText: x.characters,
           endings: parseEndings(x.endings),
           endingsText: x.endings,
+          intro: parseIntro(x.intro),
+          introText: x.intro,
         }).filter((q) => q.severity !== 'info').length;
       };
       const before = problems(sources);
@@ -414,6 +417,7 @@ describe.each(['anna', 'two-characters'])(
       ink: read('story.ink'),
       characters: read('characters.json'),
       endings: read('endings.json'),
+      intro: read('intro.json'),
     };
     const { cst } = parse(sources.ink);
     const { story } = analyse(cst, sources.ink);
@@ -453,6 +457,8 @@ describe.each(['anna', 'two-characters'])(
           charactersText: out.characters,
           endings: parseEndings(out.endings),
           endingsText: out.endings,
+          intro: parseIntro(out.intro),
+          introText: out.intro,
         }).filter((q) => q.rule === 'FLOW004');
         expect(flow4, String(id)).toEqual([]);
       }
